@@ -1,0 +1,306 @@
+{
+  "attempts": 6,
+  "baseline_cost": [
+    40,
+    2,
+    3
+  ],
+  "baseline_sha256": "e04600f76147520c5e77690f3e576bb63d75caa41a8fd706451b5307e1ce61af",
+  "basis": "structural proxy, not FPGA area/timing",
+  "candidates": [
+    {
+      "cost": [
+        40,
+        2,
+        3
+      ],
+      "generation": 0,
+      "id": "e04600f76147520c5e77690f3e576bb63d75caa41a8fd706451b5307e1ce61af",
+      "ir": {
+        "inputs": [
+          "a",
+          "b",
+          "c"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0,
+              1
+            ],
+            "op": "*"
+          },
+          {
+            "args": [
+              "c"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "*"
+          },
+          {
+            "args": [
+              2,
+              4
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 5,
+        "width": 4
+      },
+      "metrics": {
+        "logic_depth": 2,
+        "nodes": 6,
+        "operation_counts": {
+          "*": 2,
+          "+": 1,
+          "input": 3
+        },
+        "operators": 3
+      },
+      "parent": null,
+      "rule": "initial",
+      "software": {
+        "cases": 4096,
+        "exhaustive": true,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        24,
+        2,
+        2
+      ],
+      "generation": 1,
+      "id": "352e8314e026768fbfc7c8d5fac5082960108cc0d9b8b9c9e3eb866641e5941b",
+      "ir": {
+        "inputs": [
+          "a",
+          "b",
+          "c"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              "c"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              1,
+              2
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "*"
+          }
+        ],
+        "output": 4,
+        "width": 4
+      },
+      "metrics": {
+        "logic_depth": 2,
+        "nodes": 5,
+        "operation_counts": {
+          "*": 1,
+          "+": 1,
+          "input": 3
+        },
+        "operators": 2
+      },
+      "parent": "e04600f76147520c5e77690f3e576bb63d75caa41a8fd706451b5307e1ce61af",
+      "rule": "factor",
+      "software": {
+        "cases": 4096,
+        "exhaustive": true,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        40,
+        2,
+        3
+      ],
+      "generation": 2,
+      "id": "26a1b62f6b278c0eb5779b2338d7651908f7747f931942ddb9858314f9226396",
+      "ir": {
+        "inputs": [
+          "a",
+          "b",
+          "c"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              "c"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0,
+              1
+            ],
+            "op": "*"
+          },
+          {
+            "args": [
+              0,
+              2
+            ],
+            "op": "*"
+          },
+          {
+            "args": [
+              3,
+              4
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 5,
+        "width": 4
+      },
+      "metrics": {
+        "logic_depth": 2,
+        "nodes": 6,
+        "operation_counts": {
+          "*": 2,
+          "+": 1,
+          "input": 3
+        },
+        "operators": 3
+      },
+      "parent": "352e8314e026768fbfc7c8d5fac5082960108cc0d9b8b9c9e3eb866641e5941b",
+      "rule": "distribute",
+      "software": {
+        "cases": 4096,
+        "exhaustive": true,
+        "seed": 42
+      }
+    }
+  ],
+  "exports": [
+    {
+      "id": "e04600f76147520c5e77690f3e576bb63d75caa41a8fd706451b5307e1ce61af",
+      "sha256": {
+        "generated_circuit.sv": "80c21f3878dfb074b4b7fd024e644c7e059be50ad13a0060ae730c72a1d9957e",
+        "miter.sv": "31292d5b62b4710c1727ad2f917b5a794aa0d400b85c2f4f07c49dae537fed79",
+        "tb_generated.sv": "b6b2af8e40425dc3e3a7ed89c2efb32e31d3a6e30ad62603f12a90c0358c2eb4"
+      },
+      "stages": {
+        "compile": {
+          "status": "unavailable",
+          "tool": "iverilog"
+        },
+        "equivalence": {
+          "status": "unavailable",
+          "tool": "yosys"
+        },
+        "simulate": {
+          "status": "not_run"
+        },
+        "synthesize": {
+          "status": "unavailable",
+          "tool": "yosys"
+        }
+      }
+    },
+    {
+      "id": "352e8314e026768fbfc7c8d5fac5082960108cc0d9b8b9c9e3eb866641e5941b",
+      "sha256": {
+        "generated_circuit.sv": "463553e60f329397667c96fd58aa2ec31ba7c92874afe9b977a32c4bd7784f53",
+        "miter.sv": "08f9212263a76663e56690265db7fae0d204eae230aa2f66afd91547911f650f",
+        "tb_generated.sv": "b6b2af8e40425dc3e3a7ed89c2efb32e31d3a6e30ad62603f12a90c0358c2eb4"
+      },
+      "stages": {
+        "compile": {
+          "status": "unavailable",
+          "tool": "iverilog"
+        },
+        "equivalence": {
+          "status": "unavailable",
+          "tool": "yosys"
+        },
+        "simulate": {
+          "status": "not_run"
+        },
+        "synthesize": {
+          "status": "unavailable",
+          "tool": "yosys"
+        }
+      }
+    }
+  ],
+  "expression": "a*b+a*c",
+  "initial_cost": [
+    40,
+    2,
+    3
+  ],
+  "pareto": [
+    "352e8314e026768fbfc7c8d5fac5082960108cc0d9b8b9c9e3eb866641e5941b"
+  ],
+  "rejected": [],
+  "schema": 1,
+  "seed": 42,
+  "settings": {
+    "budget": 128,
+    "generations": 8,
+    "population": 8,
+    "samples": 128
+  },
+  "structural_choice": "352e8314e026768fbfc7c8d5fac5082960108cc0d9b8b9c9e3eb866641e5941b",
+  "synthesis_choice": null,
+  "width": 4
+}

@@ -1,0 +1,64 @@
+{
+  "baseline": {
+    "logic_depth": 3,
+    "nodes": 9,
+    "operation_counts": {
+      "*": 1,
+      "+": 1,
+      "-": 1,
+      "^": 1,
+      "const": 2,
+      "input": 2,
+      "|": 1
+    },
+    "operators": 5
+  },
+  "differential": {
+    "cases": 1028,
+    "exhaustive": false,
+    "seed": 20261128
+  },
+  "expression": "((a*8)+0) ^ ((b-b)|0)",
+  "optimized": {
+    "logic_depth": 1,
+    "nodes": 2,
+    "operation_counts": {
+      "<<": 1,
+      "input": 1
+    },
+    "operators": 1
+  },
+  "ports": [
+    "a",
+    "b"
+  ],
+  "schema": 1,
+  "sha256": {
+    "baseline.sv": "e7c1bb279451c6d45dbb9fdd9e87fa6db6a561f2e853fa77f42f9b1b3fbe1456",
+    "generated_circuit.sv": "052acdea1798d43d7dc63eaa5a3400b63cc717f8edb6428fd323443f0296a605",
+    "miter.sv": "8170cc466963f110be461c36105b69c6819a0bd13636a8ce09630e23de6a2ba4",
+    "tb_generated.sv": "a03a841cf87d7d49e75f7c76b82128549036a69f2309d8a3b4f18ff3c298f05a"
+  },
+  "stages": {
+    "baseline_synthesize": {
+      "status": "unavailable",
+      "tool": "yosys"
+    },
+    "compile": {
+      "status": "unavailable",
+      "tool": "iverilog"
+    },
+    "equivalence": {
+      "status": "unavailable",
+      "tool": "yosys"
+    },
+    "simulate": {
+      "status": "not_run"
+    },
+    "synthesize": {
+      "status": "unavailable",
+      "tool": "yosys"
+    }
+  },
+  "width": 16
+}

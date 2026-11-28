@@ -1,0 +1,117 @@
+# Aether Hardware Foundry 1.0 RC
+
+**Cumulative release candidate** — evolutionary circuit search, local desktop Studio, unified CLI, persistent experiment ledger and deterministic replay. Previous v0.8 engines are retained.
+
+Start: `python -m host.studio_gui` or `python -m host.studio --help`. For the complete new guide see [Foundry Studio](docs/FOUNDRY_STUDIO.md). Actual FPGA qualification remains pending.
+
+---
+
+# Aether Hardware Lab v0.8 (resource optimization, benchmarking and UART accelerator source preview)
+
+A small, local-first algorithm/hardware co-design laboratory. The Pico is a controller and test instrument; the FPGA implements physical digital logic. This is a source release, not a validated bitstream or fabricated ASIC.
+
+## Quick start (no hardware)
+
+From the project directory (Python 3.10+):
+
+```sh
+python -m venv .venv
+# Windows: .venv\Scripts\activate ; Linux: source .venv/bin/activate
+python -m pip install pytest
+python -m pytest -q
+python -m host.cli
+python -m tests.gen_vectors
+```
+
+Expected reference-model output: `Backend: REFERENCE MODEL (not RTL)` followed by `Factorial: 120`. This is not a measurement of FPGA performance. For RTL verification on Ubuntu/WSL:
+
+```sh
+sudo apt-get update && sudo apt-get install -y iverilog yosys make
+make verify
+```
+
+GitHub Actions workflow supplied; no remote repository or workflow run is claimed. `make rtl` runs command-vector differential tests and real UART waveform testbench. `make synth` performs generic Yosys synthesis and structural checking, not FPGA placement/routing/timing closure.
+
+## New: assembly and debugger
+
+```sh
+python -m host.cli --asm examples/factorial.asm --listing
+python -m host.cli --asm examples/factorial.asm --breakpoint 3
+python -m host.cli --port COM5 --asm examples/factorial.asm --limit 1000
+```
+
+The assembler supports all ISA instructions, case-sensitive labels, comments and explicit `.word` data. A debugger load overwrites all 64 words (HALT padding), checks every word, and resets CPU state. Breakpoints stop before executing the instruction. A poisoned session cannot be reused after a transport or response failure; do not reconnect blindly after an uncertain command. See `docs/TOOLCHAIN.md`.
+
+## Experimental expression-to-RTL compiler
+
+```sh
+python -m host.circuit '(a*b+c) ^ (a>>3)' --width 16 --out build/my-circuit
+```
+
+Generates a standalone combinational SystemVerilog module and self-checking testbench. Widths 1–64, unsigned wrap at every intermediate node. Common subexpressions are shared. This is a restricted arithmetic/bitwise expression compiler, not a general Python-to-hardware compiler. Generated RTL has not yet been compiled or synthesized locally. `make generated` executes the generated simulation and generic synthesis fixtures when EDA tools are installed.
+
+## Optimizing hardware foundry (v0.3/v0.4)
+
+```sh
+python -m host.foundry '((a*8)+0)^((b-b)|0)' --width 16 --out build/first-foundry
+# Use a NEW directory for external execution:
+python -m host.foundry '((a*8)+0)^((b-b)|0)' --width 16 --out build/first-eda --execute
+make foundry
+```
+
+The validated IR supports constant folding, algebraic identities, common subexpression elimination, power-of-two multiplication lowering and dead-node elimination. It preserves the original port contract. The example reduces 5 operator nodes to 1 (a fixed shift), not a measured FPGA speedup. Reports distinguish exhaustive or sampled software differential checks, external RTL compile/simulation, SAT equivalence and baseline/optimized generic synthesis. Every missing or failed tool is visible, and `--execute` fails closed. A new output directory is required to avoid stale evidence. See `docs/TOOLCHAIN.md`.
+
+## Architecture exploration and algorithm-specific accelerators (v0.5/v0.6)
+
+```sh
+python -m host.explore --kind dot --width 8 --length 8 --fraction 3 --out build/dot
+python -m host.explore --kind fir --width 8 --length 3 --fraction 4 --coefficients -128 16 127 --out build/fir
+make explore
+```
+
+Generates folded resource-sharing and fully pipelined tree architectures for dot products, sum-of-squares and fixed-coefficient FIR windows. Supports signed/unsigned fixed-point data, exact accumulation, explicit wrapping, deterministic cycle-scoreboard tests, structural Pareto selection and optional external simulation/synthesis. The original standalone modules remain available; v0.8 can generate a separate UART-controlled image for kernels within the fixed-frame limits. No arbitrary source-language compiler or physical FPGA timing/resource claim. See `docs/ARCHITECTURE_EXPLORATION.md` for precise semantics, examples and limitations. The supplied demo reports the actual missing HDL tools.
+
+## Resource optimization and fair benchmarking (v0.7/v0.8)
+
+```sh
+python -m host.benchmark --kind fir --width 8 --length 8 --fraction 4 --coefficients 0 1 -1 8 -8 7 -7 0 --count 64 --budget multiplier_slots=0 --out build/bench
+python -m host.deploy --kind dot --width 8 --length 4 --architecture folded --lanes 1 --out build/uart-dot
+make benchmark deploy
+```
+
+Exact per-stage interval sizing and signed-digit constant multiplication lowering generate a compact tree candidate without changing the external arithmetic or timing contract. Benchmarks deliver identical ordered workloads to each candidate and report model cycles, result digests and structural resource budgets. The generated UART image supports up to 32 packed input bits per port and 64 result bits; it replaces the CPU image rather than operating as a dynamic overlay. See [resource, benchmark and deployment guide](docs/RESOURCE_BENCHMARK_DEPLOY.md). Real RTL, mapping, board pin validation and physical tests remain outstanding.
+
+## Architecture
+
+- `rtl/engine.sv`: AHL-16, a custom 16-bit instruction-set CPU with eight writable registers, 64 words of program storage, externally controlled stepping, sticky halt/fault, and independent combinational accelerators.
+- `rtl/uart.sv` / `rtl/lab_top.sv`: asynchronous serial receiver with two-flop synchronizer, transmitter, framing, CRC-8 and command dispatch.
+- `pico/`: MicroPython UART controller and common protocol. Supports original Pico and Pico 2 families with the matching MicroPython firmware. No SDK or C compiler needed for this path.
+- `host/`: executable reference model and direct USB-UART client (optional `python -m pip install pyserial`).
+- `tests/`: model, fault, randomized arithmetic, RTL differential and serial-link tests.
+- `boards/tang_nano_9k_usb/`: optional board-specific starting constraints for the onboard BL702 USB serial interface, not a verified bitstream.
+
+## Bring-up order
+
+1. Run `make verify` and resolve any RTL or synthesis failures.
+2. For a Tang Nano 9K, create a Gowin project for the exact chip printed on the board. Add the three RTL files and board `top.sv`, choose `tang_nano_9k_usb` as top, import `pins.cst` and `timing.sdc`. Check the board revision and pin voltages first. Synthesize, place, route and confirm 27 MHz timing closure and resource fit before programming SRAM. Press the active-low reset button after programming. The USB-UART path uses the onboard BL702; run `python -m host.cli --port COM5` (replace with actual port) after installing pyserial. No Pico required for this first hardware check.
+3. For the Pico link, instantiate `lab_top` in a board-specific wrapper with a verified clock, reset, and two **free** UART pins in a 3.3 V bank. Do not connect the Pico to the onboard USB-UART pins driven by the BL702. Select the external header pins using the exact board schematic; no unverified header pin mapping is provided here.
+4. Power both boards separately by USB. With power off, connect common GND, Pico GP0 (TX, physical pin 1) to verified FPGA RX, Pico GP1 (RX, physical pin 2) to verified FPGA TX. Never connect 5 V or the two 3.3 V supply rails together. Verify both IO bank voltages (use proper level shifting if different); avoid driving unpowered boards. Apply FPGA reset after power-up.
+5. Flash matching official MicroPython UF2, then copy `pico/protocol.py` and `pico/main.py` onto the Pico root using Thonny or mpremote. Reboot; serial REPL should print `Hardware lab factorial: 120` only if all demo checks pass.
+
+Physical boards, placement/routing, timing, UART tolerances, device reset behavior, and Pico execution have not been tested in the release environment. The first target is a candidate, not an electrical compatibility certification.
+
+## Milestones (target, not completed claims)
+
+- Nov 28: source baseline, software model, tests, protocol, assembler/debugger, initial expression compiler and bring-up guide.
+- Nov 29: RTL simulation, synthesis and repairs; choose/confirm FPGA board.
+- Nov 30: board-specific timing and pin verification, USB UART then Pico hardware smoke test if boards are available.
+- Dec 1 onward: burst transport, hardware benchmarking, more accelerators, fixed-point kernels and algorithm-specific experiments.
+
+## References
+
+- Raspberry Pi Pico documentation: https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html
+- Sipeed Tang Nano 9K: https://wiki.sipeed.com/hardware/en/tang/Tang-Nano-9K/Nano-9K.html
+- Sipeed USB-UART example: https://wiki.sipeed.com/hardware/zh/tang/Tang-Nano-9K/examples/lushaylabs/2_debugging_uart/debugging_uart.html
+- Sipeed button/clock reference: https://github.com/wisstock/tang-dev (secondary reference; verify against schematic)
+
+See `docs/ISA_PROTOCOL.md` and `docs/VERIFICATION.md` for precise contracts and evidence.

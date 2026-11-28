@@ -1,0 +1,18 @@
+Name                   Stmts   Miss Branch BrPart  Cover   Missing
+------------------------------------------------------------------
+host/__init__.py           0      0      0      0   100%
+host/architecture.py     170      0     84      0   100%
+host/assembler.py         66      0     58      3    98%   27->25, 33->25, 63->exit
+host/circuit.py           99      0     58      1    99%   47->50
+host/cli.py               38      0      6      0   100%
+host/debugger.py          77      0     32      1    99%   86->exit
+host/explore.py           82      0     30      2    98%   29->exit, 35->exit
+host/foundry.py          103      1     34      1    99%   130
+host/ir.py               110      0     70      0   100%
+host/model.py             81      0     44      0   100%
+host/transport.py         17      0      8      0   100%
+pico/__init__.py           0      0      0      0   100%
+pico/main.py              29      0     14      0   100%
+pico/protocol.py          74      0     34      0   100%
+------------------------------------------------------------------
+TOTAL                    946      1    472      8    99%

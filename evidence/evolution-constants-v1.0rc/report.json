@@ -1,0 +1,3008 @@
+{
+  "attempts": 128,
+  "baseline_cost": [
+    144,
+    2,
+    3
+  ],
+  "baseline_sha256": "b566e73df56f8c118671b06051ddf7c977b68e51a073ae7e4a840911580e1b37",
+  "basis": "structural proxy, not FPGA area/timing",
+  "candidates": [
+    {
+      "cost": [
+        144,
+        2,
+        3
+      ],
+      "generation": 0,
+      "id": "b566e73df56f8c118671b06051ddf7c977b68e51a073ae7e4a840911580e1b37",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              7
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              0,
+              1
+            ],
+            "op": "*"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              15
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              3,
+              4
+            ],
+            "op": "*"
+          },
+          {
+            "args": [
+              2,
+              5
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 6,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 2,
+        "nodes": 7,
+        "operation_counts": {
+          "*": 2,
+          "+": 1,
+          "const": 2,
+          "input": 2
+        },
+        "operators": 3
+      },
+      "parent": null,
+      "rule": "initial",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        112,
+        3,
+        5
+      ],
+      "generation": 1,
+      "id": "012d4b1c9cf1f7e9a43ab96293cdc69ad4c747295037fc259c5c4f63526b31dd",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              7
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              0,
+              1
+            ],
+            "op": "*"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              4,
+              3
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              3,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              5,
+              6
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              2,
+              7
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 8,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 3,
+        "nodes": 9,
+        "operation_counts": {
+          "*": 1,
+          "+": 2,
+          "-": 1,
+          "<<": 1,
+          "const": 2,
+          "input": 2
+        },
+        "operators": 5
+      },
+      "parent": "b566e73df56f8c118671b06051ddf7c977b68e51a073ae7e4a840911580e1b37",
+      "rule": "constant_signed_digit",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        112,
+        3,
+        5
+      ],
+      "generation": 1,
+      "id": "82373588143dffd845e1a9a482339bb910e25323392464cd2e7d78091e32f61b",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              2,
+              3
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              15
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              5,
+              6
+            ],
+            "op": "*"
+          },
+          {
+            "args": [
+              4,
+              7
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 8,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 3,
+        "nodes": 9,
+        "operation_counts": {
+          "*": 1,
+          "+": 2,
+          "-": 1,
+          "<<": 1,
+          "const": 2,
+          "input": 2
+        },
+        "operators": 5
+      },
+      "parent": "b566e73df56f8c118671b06051ddf7c977b68e51a073ae7e4a840911580e1b37",
+      "rule": "constant_signed_digit",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        112,
+        3,
+        5
+      ],
+      "generation": 2,
+      "id": "354e6b149eb1bf57180ac631c542bb6e0870535206be20525e7d13c5426b94d8",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              15
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              4,
+              5
+            ],
+            "op": "*"
+          },
+          {
+            "args": [
+              3,
+              6
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              2,
+              7
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 8,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 3,
+        "nodes": 9,
+        "operation_counts": {
+          "*": 1,
+          "+": 2,
+          "-": 1,
+          "<<": 1,
+          "const": 2,
+          "input": 2
+        },
+        "operators": 5
+      },
+      "parent": "82373588143dffd845e1a9a482339bb910e25323392464cd2e7d78091e32f61b",
+      "rule": "reassociate",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        112,
+        3,
+        5
+      ],
+      "generation": 2,
+      "id": "72bcad3db0df457dc194020ec339d7b4e26cab66ec01a1a0306a34b1a23591fd",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              15
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              4,
+              5
+            ],
+            "op": "*"
+          },
+          {
+            "args": [
+              2,
+              6
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              3,
+              7
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 8,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 3,
+        "nodes": 9,
+        "operation_counts": {
+          "*": 1,
+          "+": 2,
+          "-": 1,
+          "<<": 1,
+          "const": 2,
+          "input": 2
+        },
+        "operators": 5
+      },
+      "parent": "82373588143dffd845e1a9a482339bb910e25323392464cd2e7d78091e32f61b",
+      "rule": "reassociate",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        80,
+        3,
+        7
+      ],
+      "generation": 2,
+      "id": "1ba31e1467aa979f1dce4b690293e7b16b252432ef77f06978cb118f3ee73202",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              2,
+              3
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              1,
+              5
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              5,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              6,
+              7
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              4,
+              8
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 9,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 3,
+        "nodes": 10,
+        "operation_counts": {
+          "+": 3,
+          "-": 2,
+          "<<": 2,
+          "const": 1,
+          "input": 2
+        },
+        "operators": 7
+      },
+      "parent": "82373588143dffd845e1a9a482339bb910e25323392464cd2e7d78091e32f61b",
+      "rule": "constant_signed_digit",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        112,
+        3,
+        5
+      ],
+      "generation": 2,
+      "id": "5010e639148add3a95af6c14ce28cda2048426369b5b7bf7599044d3788a8301",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              7
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              0,
+              1
+            ],
+            "op": "*"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              4,
+              3
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              3,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              2,
+              6
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              5,
+              7
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 8,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 3,
+        "nodes": 9,
+        "operation_counts": {
+          "*": 1,
+          "+": 2,
+          "-": 1,
+          "<<": 1,
+          "const": 2,
+          "input": 2
+        },
+        "operators": 5
+      },
+      "parent": "012d4b1c9cf1f7e9a43ab96293cdc69ad4c747295037fc259c5c4f63526b31dd",
+      "rule": "reassociate",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        112,
+        3,
+        5
+      ],
+      "generation": 2,
+      "id": "b2a32cebd8f790860d80a99212315bfbdf0995547bdb12e9a83dde5313af0275",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              7
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              0,
+              1
+            ],
+            "op": "*"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              4,
+              3
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              3,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              2,
+              5
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              6,
+              7
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 8,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 3,
+        "nodes": 9,
+        "operation_counts": {
+          "*": 1,
+          "+": 2,
+          "-": 1,
+          "<<": 1,
+          "const": 2,
+          "input": 2
+        },
+        "operators": 5
+      },
+      "parent": "012d4b1c9cf1f7e9a43ab96293cdc69ad4c747295037fc259c5c4f63526b31dd",
+      "rule": "reassociate",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        80,
+        4,
+        7
+      ],
+      "generation": 3,
+      "id": "b86db57fcadefa8e8ffb70743d658fe2c3c04190ff169b708a2831fc0dccbefd",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              2,
+              3
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              1,
+              5
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              5,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              4,
+              7
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              6,
+              8
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 9,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 4,
+        "nodes": 10,
+        "operation_counts": {
+          "+": 3,
+          "-": 2,
+          "<<": 2,
+          "const": 1,
+          "input": 2
+        },
+        "operators": 7
+      },
+      "parent": "5010e639148add3a95af6c14ce28cda2048426369b5b7bf7599044d3788a8301",
+      "rule": "constant_signed_digit",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        112,
+        3,
+        5
+      ],
+      "generation": 3,
+      "id": "6d53633bfecc5da767a1eb9fb4e1d3187dfc94d15bfc3d715ee9982a2259113a",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              15
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              4,
+              5
+            ],
+            "op": "*"
+          },
+          {
+            "args": [
+              2,
+              3
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              6,
+              7
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 8,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 3,
+        "nodes": 9,
+        "operation_counts": {
+          "*": 1,
+          "+": 2,
+          "-": 1,
+          "<<": 1,
+          "const": 2,
+          "input": 2
+        },
+        "operators": 5
+      },
+      "parent": "354e6b149eb1bf57180ac631c542bb6e0870535206be20525e7d13c5426b94d8",
+      "rule": "reassociate",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        80,
+        4,
+        7
+      ],
+      "generation": 3,
+      "id": "91811e16840f10ecff234c6538bb2afb2460280970b46be5a2470c7a3193cbfd",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              1,
+              4
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              4,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              5,
+              6
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              3,
+              7
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              2,
+              8
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 9,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 4,
+        "nodes": 10,
+        "operation_counts": {
+          "+": 3,
+          "-": 2,
+          "<<": 2,
+          "const": 1,
+          "input": 2
+        },
+        "operators": 7
+      },
+      "parent": "354e6b149eb1bf57180ac631c542bb6e0870535206be20525e7d13c5426b94d8",
+      "rule": "constant_signed_digit",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        80,
+        4,
+        7
+      ],
+      "generation": 3,
+      "id": "efa333d4ee19222f644dd0dbbf55a34edb5879a832c7b1d53bac4e4a9db9ad41",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              2,
+              3
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              1,
+              5
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              5,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              4,
+              6
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              7,
+              8
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 9,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 4,
+        "nodes": 10,
+        "operation_counts": {
+          "+": 3,
+          "-": 2,
+          "<<": 2,
+          "const": 1,
+          "input": 2
+        },
+        "operators": 7
+      },
+      "parent": "b2a32cebd8f790860d80a99212315bfbdf0995547bdb12e9a83dde5313af0275",
+      "rule": "constant_signed_digit",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        80,
+        4,
+        7
+      ],
+      "generation": 3,
+      "id": "ccac91b5c3dc5ef4033f6edf6b68cd42d39ca087f92cb6ec049a0ab4a5885b68",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              1,
+              4
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              4,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              5,
+              6
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              2,
+              7
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              3,
+              8
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 9,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 4,
+        "nodes": 10,
+        "operation_counts": {
+          "+": 3,
+          "-": 2,
+          "<<": 2,
+          "const": 1,
+          "input": 2
+        },
+        "operators": 7
+      },
+      "parent": "72bcad3db0df457dc194020ec339d7b4e26cab66ec01a1a0306a34b1a23591fd",
+      "rule": "constant_signed_digit",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        80,
+        4,
+        7
+      ],
+      "generation": 4,
+      "id": "86009dc2b1ef0e714a5d744ae43cac4cfdf04415d5f8ddc8622d9bb4a2e056d2",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              1,
+              4
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              4,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              2,
+              6
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              3,
+              7
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              5,
+              8
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 9,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 4,
+        "nodes": 10,
+        "operation_counts": {
+          "+": 3,
+          "-": 2,
+          "<<": 2,
+          "const": 1,
+          "input": 2
+        },
+        "operators": 7
+      },
+      "parent": "b86db57fcadefa8e8ffb70743d658fe2c3c04190ff169b708a2831fc0dccbefd",
+      "rule": "reassociate",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        80,
+        4,
+        7
+      ],
+      "generation": 4,
+      "id": "38879d41f8b32a65badf8334050d3eeae96a8ca44bb400fc9f9d64417de808bf",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              1,
+              4
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              4,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              3,
+              6
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              2,
+              7
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              5,
+              8
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 9,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 4,
+        "nodes": 10,
+        "operation_counts": {
+          "+": 3,
+          "-": 2,
+          "<<": 2,
+          "const": 1,
+          "input": 2
+        },
+        "operators": 7
+      },
+      "parent": "b86db57fcadefa8e8ffb70743d658fe2c3c04190ff169b708a2831fc0dccbefd",
+      "rule": "reassociate",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        80,
+        4,
+        7
+      ],
+      "generation": 4,
+      "id": "2f05cbbeeb6ddc5d7b663773220b6d5d0706b15354195bea9ced6ed915cbe6e1",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              1,
+              4
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              4,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              3,
+              6
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              5,
+              7
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              2,
+              8
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 9,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 4,
+        "nodes": 10,
+        "operation_counts": {
+          "+": 3,
+          "-": 2,
+          "<<": 2,
+          "const": 1,
+          "input": 2
+        },
+        "operators": 7
+      },
+      "parent": "91811e16840f10ecff234c6538bb2afb2460280970b46be5a2470c7a3193cbfd",
+      "rule": "reassociate",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        80,
+        3,
+        7
+      ],
+      "generation": 4,
+      "id": "9f57bb138eac04dd191397797cdb412ff471bea465d6165c5bf224664b37c414",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              1,
+              4
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              4,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              5,
+              6
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              2,
+              3
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              7,
+              8
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 9,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 3,
+        "nodes": 10,
+        "operation_counts": {
+          "+": 3,
+          "-": 2,
+          "<<": 2,
+          "const": 1,
+          "input": 2
+        },
+        "operators": 7
+      },
+      "parent": "91811e16840f10ecff234c6538bb2afb2460280970b46be5a2470c7a3193cbfd",
+      "rule": "reassociate",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        80,
+        4,
+        7
+      ],
+      "generation": 4,
+      "id": "efbfbb7ccc8d6b3b61d96aa8d4b048678b4f8c35c699fbbc5df6ffb2111cee36",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              1,
+              4
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              4,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              3,
+              5
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              6,
+              7
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              2,
+              8
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 9,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 4,
+        "nodes": 10,
+        "operation_counts": {
+          "+": 3,
+          "-": 2,
+          "<<": 2,
+          "const": 1,
+          "input": 2
+        },
+        "operators": 7
+      },
+      "parent": "91811e16840f10ecff234c6538bb2afb2460280970b46be5a2470c7a3193cbfd",
+      "rule": "reassociate",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        80,
+        4,
+        7
+      ],
+      "generation": 4,
+      "id": "6ac21edeafef8be5a74c52b1ad302b1eb1c249a29b7600b49722bfb11cb8bc65",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              1,
+              4
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              4,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              2,
+              6
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              5,
+              7
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              3,
+              8
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 9,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 4,
+        "nodes": 10,
+        "operation_counts": {
+          "+": 3,
+          "-": 2,
+          "<<": 2,
+          "const": 1,
+          "input": 2
+        },
+        "operators": 7
+      },
+      "parent": "ccac91b5c3dc5ef4033f6edf6b68cd42d39ca087f92cb6ec049a0ab4a5885b68",
+      "rule": "reassociate",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        80,
+        4,
+        7
+      ],
+      "generation": 4,
+      "id": "6d58d07b9533d4c4f2a8b9acbe0e6629a2619d3c517f3cc5219929aedff5540d",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              1,
+              4
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              4,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              2,
+              5
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              6,
+              7
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              3,
+              8
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 9,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 4,
+        "nodes": 10,
+        "operation_counts": {
+          "+": 3,
+          "-": 2,
+          "<<": 2,
+          "const": 1,
+          "input": 2
+        },
+        "operators": 7
+      },
+      "parent": "ccac91b5c3dc5ef4033f6edf6b68cd42d39ca087f92cb6ec049a0ab4a5885b68",
+      "rule": "reassociate",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        80,
+        3,
+        7
+      ],
+      "generation": 5,
+      "id": "2c06d64ee28bbd725c6756320457c6f81dd67c85b760dfe09bb52863bfab2cf1",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              1,
+              4
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              4,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              3,
+              6
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              2,
+              5
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              7,
+              8
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 9,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 3,
+        "nodes": 10,
+        "operation_counts": {
+          "+": 3,
+          "-": 2,
+          "<<": 2,
+          "const": 1,
+          "input": 2
+        },
+        "operators": 7
+      },
+      "parent": "2f05cbbeeb6ddc5d7b663773220b6d5d0706b15354195bea9ced6ed915cbe6e1",
+      "rule": "reassociate",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        80,
+        3,
+        7
+      ],
+      "generation": 5,
+      "id": "98059b45809bddc108a8d2f6afa83aaf8f5318480c48a224dd5cfa4d30c0cb92",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              1,
+              4
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              4,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              2,
+              6
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              3,
+              5
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              7,
+              8
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 9,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 3,
+        "nodes": 10,
+        "operation_counts": {
+          "+": 3,
+          "-": 2,
+          "<<": 2,
+          "const": 1,
+          "input": 2
+        },
+        "operators": 7
+      },
+      "parent": "6ac21edeafef8be5a74c52b1ad302b1eb1c249a29b7600b49722bfb11cb8bc65",
+      "rule": "reassociate",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        80,
+        4,
+        7
+      ],
+      "generation": 5,
+      "id": "df8bdce01fd7ede9c9e36770efe5ad5efd8a3416dd6491b4d2f1d4ff54e0ef22",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              1,
+              4
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              4,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              2,
+              3
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              6,
+              7
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              5,
+              8
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 9,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 4,
+        "nodes": 10,
+        "operation_counts": {
+          "+": 3,
+          "-": 2,
+          "<<": 2,
+          "const": 1,
+          "input": 2
+        },
+        "operators": 7
+      },
+      "parent": "9f57bb138eac04dd191397797cdb412ff471bea465d6165c5bf224664b37c414",
+      "rule": "reassociate",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        80,
+        4,
+        7
+      ],
+      "generation": 5,
+      "id": "1afdf94a438fcf353220dd6164382491404afa8a8aeaf70b3b7d6a9371a51d9b",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              1,
+              4
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              4,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              2,
+              3
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              5,
+              7
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              6,
+              8
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 9,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 4,
+        "nodes": 10,
+        "operation_counts": {
+          "+": 3,
+          "-": 2,
+          "<<": 2,
+          "const": 1,
+          "input": 2
+        },
+        "operators": 7
+      },
+      "parent": "9f57bb138eac04dd191397797cdb412ff471bea465d6165c5bf224664b37c414",
+      "rule": "reassociate",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        80,
+        4,
+        7
+      ],
+      "generation": 6,
+      "id": "3b5214443763036a3ad67639e152f0671fbb0aee8fdb0dd967b121435677660a",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              1,
+              4
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              4,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              3,
+              5
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              2,
+              7
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              6,
+              8
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 9,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 4,
+        "nodes": 10,
+        "operation_counts": {
+          "+": 3,
+          "-": 2,
+          "<<": 2,
+          "const": 1,
+          "input": 2
+        },
+        "operators": 7
+      },
+      "parent": "98059b45809bddc108a8d2f6afa83aaf8f5318480c48a224dd5cfa4d30c0cb92",
+      "rule": "reassociate",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        80,
+        3,
+        7
+      ],
+      "generation": 6,
+      "id": "8aaecf64fa60e1d8291725b1a4489ee56f20f10b0e5364d60df0ec1d95d22efb",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              1,
+              4
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              4,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              2,
+              3
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              5,
+              6
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              7,
+              8
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 9,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 3,
+        "nodes": 10,
+        "operation_counts": {
+          "+": 3,
+          "-": 2,
+          "<<": 2,
+          "const": 1,
+          "input": 2
+        },
+        "operators": 7
+      },
+      "parent": "1afdf94a438fcf353220dd6164382491404afa8a8aeaf70b3b7d6a9371a51d9b",
+      "rule": "reassociate",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    },
+    {
+      "cost": [
+        80,
+        4,
+        7
+      ],
+      "generation": 6,
+      "id": "4afc8bb7e6ae0a78669a2218cc4ea48e792fceb1dd5712ae48d8f009bf13bb48",
+      "ir": {
+        "inputs": [
+          "a",
+          "b"
+        ],
+        "nodes": [
+          {
+            "args": [
+              "a"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              0
+            ],
+            "op": "const"
+          },
+          {
+            "args": [
+              1,
+              0
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              0,
+              3
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              "b"
+            ],
+            "op": "input"
+          },
+          {
+            "args": [
+              1,
+              4
+            ],
+            "op": "-"
+          },
+          {
+            "args": [
+              4,
+              4
+            ],
+            "op": "<<"
+          },
+          {
+            "args": [
+              2,
+              5
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              3,
+              7
+            ],
+            "op": "+"
+          },
+          {
+            "args": [
+              6,
+              8
+            ],
+            "op": "+"
+          }
+        ],
+        "output": 9,
+        "width": 8
+      },
+      "metrics": {
+        "logic_depth": 4,
+        "nodes": 10,
+        "operation_counts": {
+          "+": 3,
+          "-": 2,
+          "<<": 2,
+          "const": 1,
+          "input": 2
+        },
+        "operators": 7
+      },
+      "parent": "1afdf94a438fcf353220dd6164382491404afa8a8aeaf70b3b7d6a9371a51d9b",
+      "rule": "reassociate",
+      "software": {
+        "cases": 132,
+        "exhaustive": false,
+        "seed": 42
+      }
+    }
+  ],
+  "exports": [
+    {
+      "id": "b566e73df56f8c118671b06051ddf7c977b68e51a073ae7e4a840911580e1b37",
+      "sha256": {
+        "generated_circuit.sv": "1df2ebee67f721261d9059302c2d972bd5e765fa011a9b26e550d09e8e18075e",
+        "miter.sv": "57e5b37269e1cd7b908e5d8fdf02e0161eb6be71fe1258992f2f9cc421d6b48d",
+        "tb_generated.sv": "cdedee20b6c6c7306cfc386a5c6bdb838767c982ee3dc6ec77880d61a2701f94"
+      },
+      "stages": {
+        "compile": {
+          "status": "not_run"
+        },
+        "equivalence": {
+          "status": "not_run"
+        },
+        "simulate": {
+          "status": "not_run"
+        },
+        "synthesize": {
+          "status": "not_run"
+        }
+      }
+    },
+    {
+      "id": "1ba31e1467aa979f1dce4b690293e7b16b252432ef77f06978cb118f3ee73202",
+      "sha256": {
+        "generated_circuit.sv": "ea20dd826c97a92433fec16ab1c2075fc8dc58f6b0e3f70076425da226a5a0e6",
+        "miter.sv": "c22cd2740b0fb653fd3e52d10c4a9111954c2337b56d1cf5b21fd1978834d557",
+        "tb_generated.sv": "cdedee20b6c6c7306cfc386a5c6bdb838767c982ee3dc6ec77880d61a2701f94"
+      },
+      "stages": {
+        "compile": {
+          "status": "not_run"
+        },
+        "equivalence": {
+          "status": "not_run"
+        },
+        "simulate": {
+          "status": "not_run"
+        },
+        "synthesize": {
+          "status": "not_run"
+        }
+      }
+    },
+    {
+      "id": "2c06d64ee28bbd725c6756320457c6f81dd67c85b760dfe09bb52863bfab2cf1",
+      "sha256": {
+        "generated_circuit.sv": "df0ed46fb40b8f75466470a7143fc7aed2bfabc5f2a5cdf0edd05a235bddbe8f",
+        "miter.sv": "7f02dad1ad9024c29dc9c40ed7b379a9710c108be2a4bb4703815749105aad1b",
+        "tb_generated.sv": "cdedee20b6c6c7306cfc386a5c6bdb838767c982ee3dc6ec77880d61a2701f94"
+      },
+      "stages": {
+        "compile": {
+          "status": "not_run"
+        },
+        "equivalence": {
+          "status": "not_run"
+        },
+        "simulate": {
+          "status": "not_run"
+        },
+        "synthesize": {
+          "status": "not_run"
+        }
+      }
+    },
+    {
+      "id": "8aaecf64fa60e1d8291725b1a4489ee56f20f10b0e5364d60df0ec1d95d22efb",
+      "sha256": {
+        "generated_circuit.sv": "2e77e8072a404253320b5e5a0d0d0debb702463a525e1231919060aed28e7b2b",
+        "miter.sv": "3530b8e3618bdaf357dbfb2b1c2b32bd4e11935d087b4f75f1a716609121d0ee",
+        "tb_generated.sv": "cdedee20b6c6c7306cfc386a5c6bdb838767c982ee3dc6ec77880d61a2701f94"
+      },
+      "stages": {
+        "compile": {
+          "status": "not_run"
+        },
+        "equivalence": {
+          "status": "not_run"
+        },
+        "simulate": {
+          "status": "not_run"
+        },
+        "synthesize": {
+          "status": "not_run"
+        }
+      }
+    },
+    {
+      "id": "98059b45809bddc108a8d2f6afa83aaf8f5318480c48a224dd5cfa4d30c0cb92",
+      "sha256": {
+        "generated_circuit.sv": "dfb458bba6d1cb0847548802fb7d9ab96eceb8357b8cf0e048d21c48362cb247",
+        "miter.sv": "a41d96159b7e7bb483d91a4aee515740c58be79f3b9e80793eba310a905fea83",
+        "tb_generated.sv": "cdedee20b6c6c7306cfc386a5c6bdb838767c982ee3dc6ec77880d61a2701f94"
+      },
+      "stages": {
+        "compile": {
+          "status": "not_run"
+        },
+        "equivalence": {
+          "status": "not_run"
+        },
+        "simulate": {
+          "status": "not_run"
+        },
+        "synthesize": {
+          "status": "not_run"
+        }
+      }
+    },
+    {
+      "id": "9f57bb138eac04dd191397797cdb412ff471bea465d6165c5bf224664b37c414",
+      "sha256": {
+        "generated_circuit.sv": "3fb11e5f830215fe47d3489a728db4791d0cbf5004c24b78ac1ea55544644aa5",
+        "miter.sv": "c4b654849ba1241b3ba1993666c8bfa735ab35b655159c0c5b0886d768f2cbf4",
+        "tb_generated.sv": "cdedee20b6c6c7306cfc386a5c6bdb838767c982ee3dc6ec77880d61a2701f94"
+      },
+      "stages": {
+        "compile": {
+          "status": "not_run"
+        },
+        "equivalence": {
+          "status": "not_run"
+        },
+        "simulate": {
+          "status": "not_run"
+        },
+        "synthesize": {
+          "status": "not_run"
+        }
+      }
+    },
+    {
+      "id": "012d4b1c9cf1f7e9a43ab96293cdc69ad4c747295037fc259c5c4f63526b31dd",
+      "sha256": {
+        "generated_circuit.sv": "2604d94b367d79d6da727e57300d35421432aed5f9351d85670b27bc6c8f5195",
+        "miter.sv": "ac94abbce03209307d47719532a2e2797049ced4f7c3b1e058b9ab0c1da512ab",
+        "tb_generated.sv": "cdedee20b6c6c7306cfc386a5c6bdb838767c982ee3dc6ec77880d61a2701f94"
+      },
+      "stages": {
+        "compile": {
+          "status": "not_run"
+        },
+        "equivalence": {
+          "status": "not_run"
+        },
+        "simulate": {
+          "status": "not_run"
+        },
+        "synthesize": {
+          "status": "not_run"
+        }
+      }
+    },
+    {
+      "id": "354e6b149eb1bf57180ac631c542bb6e0870535206be20525e7d13c5426b94d8",
+      "sha256": {
+        "generated_circuit.sv": "7bf264d7d61ac1673451b794b9e6cdb1c326d894298f2bc19741558ea0541a32",
+        "miter.sv": "e0291e5a8749f045bc536bcc3826d998c356eb9b3ba01675471162bc78fb735e",
+        "tb_generated.sv": "cdedee20b6c6c7306cfc386a5c6bdb838767c982ee3dc6ec77880d61a2701f94"
+      },
+      "stages": {
+        "compile": {
+          "status": "not_run"
+        },
+        "equivalence": {
+          "status": "not_run"
+        },
+        "simulate": {
+          "status": "not_run"
+        },
+        "synthesize": {
+          "status": "not_run"
+        }
+      }
+    },
+    {
+      "id": "5010e639148add3a95af6c14ce28cda2048426369b5b7bf7599044d3788a8301",
+      "sha256": {
+        "generated_circuit.sv": "96fdd68f23dcc2d7c9717b31485134f073a19b9315c0b12f68c75770ceee1c9e",
+        "miter.sv": "821a8f05a460e6928f4fbcf6cdf153310fac14d85f62c056a76a10a5f329176c",
+        "tb_generated.sv": "cdedee20b6c6c7306cfc386a5c6bdb838767c982ee3dc6ec77880d61a2701f94"
+      },
+      "stages": {
+        "compile": {
+          "status": "not_run"
+        },
+        "equivalence": {
+          "status": "not_run"
+        },
+        "simulate": {
+          "status": "not_run"
+        },
+        "synthesize": {
+          "status": "not_run"
+        }
+      }
+    }
+  ],
+  "expression": "a*7+b*15",
+  "initial_cost": [
+    144,
+    2,
+    3
+  ],
+  "pareto": [
+    "1ba31e1467aa979f1dce4b690293e7b16b252432ef77f06978cb118f3ee73202",
+    "2c06d64ee28bbd725c6756320457c6f81dd67c85b760dfe09bb52863bfab2cf1",
+    "8aaecf64fa60e1d8291725b1a4489ee56f20f10b0e5364d60df0ec1d95d22efb",
+    "98059b45809bddc108a8d2f6afa83aaf8f5318480c48a224dd5cfa4d30c0cb92",
+    "9f57bb138eac04dd191397797cdb412ff471bea465d6165c5bf224664b37c414",
+    "012d4b1c9cf1f7e9a43ab96293cdc69ad4c747295037fc259c5c4f63526b31dd",
+    "354e6b149eb1bf57180ac631c542bb6e0870535206be20525e7d13c5426b94d8",
+    "5010e639148add3a95af6c14ce28cda2048426369b5b7bf7599044d3788a8301",
+    "6d53633bfecc5da767a1eb9fb4e1d3187dfc94d15bfc3d715ee9982a2259113a",
+    "72bcad3db0df457dc194020ec339d7b4e26cab66ec01a1a0306a34b1a23591fd",
+    "82373588143dffd845e1a9a482339bb910e25323392464cd2e7d78091e32f61b",
+    "b2a32cebd8f790860d80a99212315bfbdf0995547bdb12e9a83dde5313af0275",
+    "b566e73df56f8c118671b06051ddf7c977b68e51a073ae7e4a840911580e1b37"
+  ],
+  "rejected": [],
+  "schema": 1,
+  "seed": 42,
+  "settings": {
+    "budget": 128,
+    "generations": 8,
+    "population": 8,
+    "samples": 128
+  },
+  "structural_choice": "1ba31e1467aa979f1dce4b690293e7b16b252432ef77f06978cb118f3ee73202",
+  "synthesis_choice": null,
+  "width": 8
+}

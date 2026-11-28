@@ -1,0 +1,329 @@
+{
+  "accumulator_width": 19,
+  "candidates": [
+    {
+      "metrics": {
+        "adder_slots": 1,
+        "initiation_interval": 9,
+        "latency_cycles": 8,
+        "multiplier_slots": 1,
+        "register_bits": 171
+      },
+      "name": "folded_1",
+      "sha256": {
+        "kernel.sv": "b81dfde0f131f52ec441b2ebebdef441741e87113b8d3dbbf917810a78cb0af4",
+        "tb_kernel.sv": "8b4084f9e9033df31bdbd856c05ae1eb3758e8a0fd9379a2cfa48d73d33a0c33"
+      },
+      "software": {
+        "accepted": 29,
+        "completed": 26,
+        "cycles": 266,
+        "flushed": 3
+      },
+      "stages": {
+        "compile": {
+          "status": "unavailable",
+          "tool": "iverilog"
+        },
+        "simulate": {
+          "status": "not_run"
+        },
+        "synthesize": {
+          "status": "unavailable",
+          "tool": "yosys"
+        }
+      }
+    },
+    {
+      "metrics": {
+        "adder_slots": 2,
+        "initiation_interval": 5,
+        "latency_cycles": 4,
+        "multiplier_slots": 2,
+        "register_bits": 170
+      },
+      "name": "folded_2",
+      "sha256": {
+        "kernel.sv": "d7fe6da5ee336b79d7046054a494e810b467cecd204f75524ebc181bfa29a22c",
+        "tb_kernel.sv": "919ef7782f707608a949db0056dabeaa3b663f2f323d490341fc748e3e80edbc"
+      },
+      "software": {
+        "accepted": 50,
+        "completed": 48,
+        "cycles": 266,
+        "flushed": 2
+      },
+      "stages": {
+        "compile": {
+          "status": "unavailable",
+          "tool": "iverilog"
+        },
+        "simulate": {
+          "status": "not_run"
+        },
+        "synthesize": {
+          "status": "unavailable",
+          "tool": "yosys"
+        }
+      }
+    },
+    {
+      "metrics": {
+        "adder_slots": 3,
+        "initiation_interval": 4,
+        "latency_cycles": 3,
+        "multiplier_slots": 3,
+        "register_bits": 170
+      },
+      "name": "folded_3",
+      "sha256": {
+        "kernel.sv": "a8d1e94e78cae35a9712fc081147865f69b43abde1f505a10010a8073bbe3f50",
+        "tb_kernel.sv": "2bf2ee4c877a4df4af279bf840d18837a46f6d6d9bc8b45ddaf61c1e0038e51c"
+      },
+      "software": {
+        "accepted": 60,
+        "completed": 58,
+        "cycles": 266,
+        "flushed": 2
+      },
+      "stages": {
+        "compile": {
+          "status": "unavailable",
+          "tool": "iverilog"
+        },
+        "simulate": {
+          "status": "not_run"
+        },
+        "synthesize": {
+          "status": "unavailable",
+          "tool": "yosys"
+        }
+      }
+    },
+    {
+      "metrics": {
+        "adder_slots": 4,
+        "initiation_interval": 3,
+        "latency_cycles": 2,
+        "multiplier_slots": 4,
+        "register_bits": 169
+      },
+      "name": "folded_4",
+      "sha256": {
+        "kernel.sv": "65bba38b3ecdbed6465012ee644139bd3ed74bf97fcc7d9539fe9434a4f58486",
+        "tb_kernel.sv": "d7c129034cd7d11f2fb099feb21d7c94d4cbc767828c7945c462814b58c70365"
+      },
+      "software": {
+        "accepted": 77,
+        "completed": 75,
+        "cycles": 266,
+        "flushed": 2
+      },
+      "stages": {
+        "compile": {
+          "status": "unavailable",
+          "tool": "iverilog"
+        },
+        "simulate": {
+          "status": "not_run"
+        },
+        "synthesize": {
+          "status": "unavailable",
+          "tool": "yosys"
+        }
+      }
+    },
+    {
+      "metrics": {
+        "adder_slots": 5,
+        "initiation_interval": 3,
+        "latency_cycles": 2,
+        "multiplier_slots": 5,
+        "register_bits": 169
+      },
+      "name": "folded_5",
+      "sha256": {
+        "kernel.sv": "9f6ff4484795e3d20a77814aa636249eaa182e49cd1f084cd7feccc03a4ca1a6",
+        "tb_kernel.sv": "d7c129034cd7d11f2fb099feb21d7c94d4cbc767828c7945c462814b58c70365"
+      },
+      "software": {
+        "accepted": 77,
+        "completed": 75,
+        "cycles": 266,
+        "flushed": 2
+      },
+      "stages": {
+        "compile": {
+          "status": "unavailable",
+          "tool": "iverilog"
+        },
+        "simulate": {
+          "status": "not_run"
+        },
+        "synthesize": {
+          "status": "unavailable",
+          "tool": "yosys"
+        }
+      }
+    },
+    {
+      "metrics": {
+        "adder_slots": 6,
+        "initiation_interval": 3,
+        "latency_cycles": 2,
+        "multiplier_slots": 6,
+        "register_bits": 169
+      },
+      "name": "folded_6",
+      "sha256": {
+        "kernel.sv": "d2d0285bd8d62b067004df61b9260b617181a69762bdd4e077af87b44455b770",
+        "tb_kernel.sv": "d7c129034cd7d11f2fb099feb21d7c94d4cbc767828c7945c462814b58c70365"
+      },
+      "software": {
+        "accepted": 77,
+        "completed": 75,
+        "cycles": 266,
+        "flushed": 2
+      },
+      "stages": {
+        "compile": {
+          "status": "unavailable",
+          "tool": "iverilog"
+        },
+        "simulate": {
+          "status": "not_run"
+        },
+        "synthesize": {
+          "status": "unavailable",
+          "tool": "yosys"
+        }
+      }
+    },
+    {
+      "metrics": {
+        "adder_slots": 7,
+        "initiation_interval": 3,
+        "latency_cycles": 2,
+        "multiplier_slots": 7,
+        "register_bits": 169
+      },
+      "name": "folded_7",
+      "sha256": {
+        "kernel.sv": "0e7337ea805bce725ae8d0603798d5ddabb46451bb2c975cb28538d595bad7b8",
+        "tb_kernel.sv": "d7c129034cd7d11f2fb099feb21d7c94d4cbc767828c7945c462814b58c70365"
+      },
+      "software": {
+        "accepted": 77,
+        "completed": 75,
+        "cycles": 266,
+        "flushed": 2
+      },
+      "stages": {
+        "compile": {
+          "status": "unavailable",
+          "tool": "iverilog"
+        },
+        "simulate": {
+          "status": "not_run"
+        },
+        "synthesize": {
+          "status": "unavailable",
+          "tool": "yosys"
+        }
+      }
+    },
+    {
+      "metrics": {
+        "adder_slots": 8,
+        "initiation_interval": 2,
+        "latency_cycles": 1,
+        "multiplier_slots": 8,
+        "register_bits": 169
+      },
+      "name": "folded_8",
+      "sha256": {
+        "kernel.sv": "6d83b67bbbac9d58c0262b7814bd17092aeb7ac3a8acc0e83e1fff44f0385d79",
+        "tb_kernel.sv": "c22659b70af547f826acf492ff63ed9852a9647881ce8763955639c0e68141e8"
+      },
+      "software": {
+        "accepted": 110,
+        "completed": 108,
+        "cycles": 266,
+        "flushed": 2
+      },
+      "stages": {
+        "compile": {
+          "status": "unavailable",
+          "tool": "iverilog"
+        },
+        "simulate": {
+          "status": "not_run"
+        },
+        "synthesize": {
+          "status": "unavailable",
+          "tool": "yosys"
+        }
+      }
+    },
+    {
+      "metrics": {
+        "adder_slots": 7,
+        "initiation_interval": 1,
+        "latency_cycles": 4,
+        "multiplier_slots": 8,
+        "register_bits": 309
+      },
+      "name": "tree_8",
+      "sha256": {
+        "kernel.sv": "844199ab48333afb7e90961a1bcccf50daf480df95287238fb1616c40a8df96d",
+        "tb_kernel.sv": "d8611d59821ca14389495fa28573d1d642c92593e1f22734c3bd81b51203d3f1"
+      },
+      "software": {
+        "accepted": 191,
+        "completed": 180,
+        "cycles": 266,
+        "flushed": 11
+      },
+      "stages": {
+        "compile": {
+          "status": "unavailable",
+          "tool": "iverilog"
+        },
+        "simulate": {
+          "status": "not_run"
+        },
+        "synthesize": {
+          "status": "unavailable",
+          "tool": "yosys"
+        }
+      }
+    }
+  ],
+  "kernel": {
+    "coefficients": [],
+    "fraction": 3,
+    "kind": "dot",
+    "length": 8,
+    "output_width": null,
+    "signed": true,
+    "width": 8
+  },
+  "objective_basis": "structural estimates only, not mapped FPGA area or timing",
+  "pareto": [
+    "folded_1",
+    "folded_2",
+    "folded_3",
+    "folded_4",
+    "folded_8",
+    "tree_8"
+  ],
+  "result_width": 19,
+  "schema": 1,
+  "seed": 20261128,
+  "structural_choices": {
+    "initiation_interval": "tree_8",
+    "latency_cycles": "folded_8",
+    "multiplier_slots": "folded_1",
+    "register_bits": "folded_4"
+  }
+}

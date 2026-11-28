@@ -1,0 +1,39 @@
+{
+  "architecture": "folded_1",
+  "client": {
+    "identity": 11666094906749812625,
+    "packed_width": 32,
+    "result_width": 18,
+    "two_ports": true
+  },
+  "kernel": {
+    "coefficients": [],
+    "fraction": 0,
+    "kind": "dot",
+    "length": 4,
+    "output_width": null,
+    "signed": true,
+    "width": 8
+  },
+  "schema": 1,
+  "sha256": {
+    "kernel.sv": "a1e64b8210d0ff91c761989f0e515a7c96c1818f4e2482c4c3832a9ef04f069c",
+    "kernel_serial_top.sv": "ea12c9934c7d38728fb6af13ae6fdd63167a778a0a6c854e1f8f5baef7f2bbc5",
+    "lab_top.sv": "ccd53df5fa6449121d9bfe244dd91abeeccf79ef220d3eea2cb0313bafc6daf8",
+    "tb_uart_kernel.sv": "a904df2b5c88de195922e7eefcac914608a7ec030fc7af121b63dfff579bf69d",
+    "uart.sv": "53a1eaa8c6f0dfe04d37a27eb70ea8376716eafc19a7252c1aa0a6517f3e869c"
+  },
+  "stages": {
+    "compile": {
+      "status": "unavailable",
+      "tool": "iverilog"
+    },
+    "simulate": {
+      "status": "not_run"
+    },
+    "synthesize": {
+      "status": "unavailable",
+      "tool": "yosys"
+    }
+  }
+}
