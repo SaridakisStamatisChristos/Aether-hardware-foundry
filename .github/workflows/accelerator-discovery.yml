@@ -1,0 +1,43 @@
+name: Accelerator discovery
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - workload: fir
+            args: --kind fir --width 8 --length 3 --fraction 3 --coefficients 0 -7 8
+          - workload: dot
+            args: --kind dot --width 4 --length 2 --fraction 1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned FPGA toolchain
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o suite.tgz https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-11-25/oss-cad-suite-linux-x64-20261125.tgz
+          echo "71c5f52ce8e5c44cbc0d5a5bb1aed654f36f3a999d4e13f4c68e076946451bbe  suite.tgz" | sha256sum --check
+          tar -xzf suite.tgz
+          rm suite.tgz
+      - name: Generate, simulate, map, route, pack and select
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/oss-cad-suite/environment"
+          yosys -V
+          nextpnr-himbaechel --version
+          /usr/bin/python3 -m host.discovery ${{ matrix.args }} --out build/discovery-${{ matrix.workload }} --seeds 42 7 --workers 2 --count 32 --timeout 600 --execute
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: discovery-${{ matrix.workload }}
+          path: build/discovery-${{ matrix.workload }}/
+          if-no-files-found: error

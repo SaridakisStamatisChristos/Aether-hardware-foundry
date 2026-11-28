@@ -1,4 +1,12 @@
-# Aether Hardware Foundry 1.2 — hardware acceptance
+# Aether Hardware Foundry 1.3 — automatic accelerator discovery
+
+The new discovery runner enumerates all supported folded lane counts, tree and compact-tree implementations for a typed kernel, verifies a common workload and evaluates routed FPGA resources and timing across fixed seeds. See [accelerator discovery](docs/ACCELERATOR_DISCOVERY.md). Preview does not assert device qualification; real qualification requires the pinned tools and `--execute`.
+
+```sh
+python -m host.discovery --kind fir --width 8 --length 3 --fraction 3 --coefficients 0 -7 8 --out build/discovery-preview
+```
+
+## v1.2 — hardware acceptance
 
 New repeatable AHL-16 acceptance runner (model loopback by default). It checks
 every framed response against the reference model, deliberately exercises error
