@@ -1,4 +1,16 @@
-# Aether Hardware Foundry 1.4 — exact datapath optimization
+# Aether Hardware Foundry 1.5 — multi-accelerator images
+
+Compose two to sixteen independently generated mathematical accelerators behind one USB-UART protocol endpoint. The configuration fixes names, opcode assignments, arithmetic and architecture; a generated manifest and MicroPython-compatible client identify the image. See [multi-accelerator systems](docs/MULTI_ACCELERATOR.md).
+
+```sh
+python -m host.multi --config examples/multi.json --out build/multi-preview
+# With the pinned FPGA toolchain:
+python -m host.multi --config examples/multi.json --out build/multi-routed --execute
+```
+
+This produces a standalone accelerator image, not a CPU-plus-accelerator SoC or automatically programmed hardware.
+
+## v1.4 — exact datapath optimization
 
 The optional `--optimized` discovery bank adds sparse modular trees with source-order and width-aware grouping, output-observable bit widths, and valid-only internal reset control. New candidates must pass bounded RTL equivalence against the full-width reference tree before device qualification. See [datapath optimization](docs/DATAPATH_OPTIMIZATION.md).
 

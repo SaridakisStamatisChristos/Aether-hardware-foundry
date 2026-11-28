@@ -1,0 +1,35 @@
+name: Multi-accelerator qualification
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned FPGA toolchain
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o suite.tgz https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-11-25/oss-cad-suite-linux-x64-20261125.tgz
+          echo "71c5f52ce8e5c44cbc0d5a5bb1aed654f36f3a999d4e13f4c68e076946451bbe  suite.tgz" | sha256sum --check
+          tar -xzf suite.tgz
+          rm suite.tgz
+      - name: Verify combined image and route three seeds
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/oss-cad-suite/environment"
+          yosys -V
+          nextpnr-himbaechel --version
+          /usr/bin/python3 -m host.multi --config examples/multi.json --out build/multi --seeds 42 7 101 --timeout 600 --execute
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: multi-accelerator
+          path: build/multi/
+          if-no-files-found: error
