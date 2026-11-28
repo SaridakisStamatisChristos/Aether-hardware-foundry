@@ -89,7 +89,7 @@ def lock(path):
     fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     try:
         regular(path)
-        if os.fstat(fd).st_ino != path.stat().st_ino:
+        if (os.fstat(fd).st_dev, os.fstat(fd).st_ino) != (path.stat().st_dev, path.stat().st_ino):
             raise ValueError('lock replaced')
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -123,7 +123,9 @@ def inventory(folder, *, durable=False):
     if folder.is_symlink() or not folder.is_dir():
         raise ValueError('unsafe attempt directory')
     files = {}
-    for here, dirs, names in os.walk(folder, followlinks=False):
+    def fail(error):
+        raise error
+    for here, dirs, names in os.walk(folder, followlinks=False, onerror=fail):
         root = Path(here)
         for name in dirs:
             p = root/name
@@ -354,7 +356,8 @@ def run(plan, out, ledger_path, *, execute=False, resume=False):
             if sealed['kind']!='campaign' or not ledger.verify(sealed['id']):
                 raise ValueError('sealed campaign integrity failed')
             journal = load(root)
-            if (c.canonical(read(root/'plan.json'))!=c.canonical(plan)
+            if (journal['identity']['schema']!=SCHEMA
+                    or c.canonical(read(root/'plan.json'))!=c.canonical(plan)
                     or journal['identity']['execute'] is not execute
                     or journal['identity']['ledger']!=str(ledger_path)):
                 raise ValueError('sealed recovery identity mismatch')
@@ -391,6 +394,9 @@ def run(plan, out, ledger_path, *, execute=False, resume=False):
             if p.name!='attempts':
                 regular(p)
         running = validate(root,journal,identity,jobs,execute)
+        if any(e['state'] not in TERMINAL for e in journal['jobs']):
+            if any((root/name).exists() for name in ('progress.json','report.json','progress.json.tmp','report.json.tmp')):
+                raise ValueError('premature final evidence')
         for name in ('checkpoint.json.tmp','progress.json.tmp','report.json.tmp'):
             p = root/name
             if p.exists():

@@ -43,6 +43,11 @@ jobs:
           child=$(/usr/bin/python3 -c 'import json; r=json.load(open("build/followup-result.json")); assert r["report"]["status"]=="pass"; print(r["campaign_id"])')
           /usr/bin/python3 -m host.campaign --ledger build/research-ledger.db --verify "$child"
           /usr/bin/python3 -m host.adaptive --ledger build/research-ledger.db --check build/adaptive
+      - name: Real FPGA interruption and durable recovery
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/oss-cad-suite/environment"
+          /usr/bin/python3 -m tests.recovery_demo
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -54,4 +59,5 @@ jobs:
             build/adaptive/
             build/followup/
             build/followup-result.json
+            build/recovery-demo/
           if-no-files-found: error
