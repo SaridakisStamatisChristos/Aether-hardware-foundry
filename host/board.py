@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 import shutil
 import subprocess
-from host.architecture import Kernel
+from host.architecture import Kernel, Architecture
 from host.precision import CompactTree
 from host.deploy import wrapper
 
@@ -98,9 +98,14 @@ def reuse_mapping(folder, out, report, argv):
             'origin_seed': previous['seed']}
 
 
-def source_inputs(target):
-    if target not in ('cpu', 'cpu-compact', 'cpu-pipelined', 'fir'):
+def source_inputs(target, *, architecture=None):
+    if target not in ('cpu', 'cpu-compact', 'cpu-pipelined', 'fir', 'accelerator'):
         raise ValueError('invalid board target')
+    if target == 'accelerator':
+        if not isinstance(architecture, Architecture):
+            raise ValueError('accelerator target requires architecture')
+    elif architecture is not None:
+        raise ValueError('architecture only valid for accelerator target')
     sources = {n: (ROOT/'rtl'/n).read_bytes() for n in ('uart.sv','lab_top.sv')}
     top = (BOARD/'top.sv').read_text(encoding='utf-8')
     if target in ('cpu', 'cpu-compact'):
@@ -111,8 +116,11 @@ def source_inputs(target):
         sources['lab_top.sv'] = b'`define AHL_PIPELINED_CPU\n' + sources['lab_top.sv']
         sources['engine_pipeline.sv'] = (ROOT/'rtl/engine_pipeline.sv').read_bytes()
     else:
-        k = Kernel('fir', 8, 3, True, 3, None, (0,-7,8))
-        a = CompactTree(k,'tree',k.length)
+        if target == 'fir':
+            k = Kernel('fir', 8, 3, True, 3, None, (0,-7,8))
+            a = CompactTree(k,'tree',k.length)
+        else:
+            a = architecture
         sources['kernel.sv'] = a.verilog().encode('utf-8')
         sources['kernel_serial_top.sv'] = wrapper(a).encode('utf-8')
         top = top.replace('lab_top #', 'kernel_serial_top #')
@@ -121,14 +129,14 @@ def source_inputs(target):
     return sources
 
 
-def build(target, out, *, execute=False, timeout=300, seed=42, reuse_map=None):
-    if target not in ('cpu', 'cpu-compact', 'cpu-pipelined', 'fir') or type(timeout) is not int or not 1 <= timeout <= 3600 or type(seed) is not int or not 0 <= seed < 2**31:
+def build(target, out, *, execute=False, timeout=300, seed=42, reuse_map=None, architecture=None):
+    if target not in ('cpu', 'cpu-compact', 'cpu-pipelined', 'fir', 'accelerator') or type(timeout) is not int or not 1 <= timeout <= 3600 or type(seed) is not int or not 0 <= seed < 2**31:
         raise ValueError('invalid target, timeout or seed')
     if reuse_map is not None and not execute:
         raise ValueError('mapping reuse requires execution')
+    sources = source_inputs(target, architecture=architecture)
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=False)
-    sources = source_inputs(target)
     for name, data in sources.items():
         (out/name).write_bytes(data)
     stages = {name: {'status': 'not_run'} for name in ('map','route','pack')}
