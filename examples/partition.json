@@ -1,0 +1,27 @@
+{
+  "expression": "(a*7+b*7)^(c+1)",
+  "width": 8,
+  "board": "icebreaker_usb",
+  "seeds": [
+    42,
+    101
+  ],
+  "timeout": 600,
+  "max_packed_bits": 16,
+  "batch_size": 128,
+  "software_ns": {
+    "*": 3000000,
+    "+": 100,
+    "-": 100,
+    "&": 100,
+    "|": 100,
+    "^": 100,
+    "~": 100,
+    "<<": 100,
+    ">>": 100
+  },
+  "host_call_ns": 50000,
+  "max_logic_cells": 1000,
+  "training_vector_seed": 123,
+  "holdout_vector_seed": 456
+}
