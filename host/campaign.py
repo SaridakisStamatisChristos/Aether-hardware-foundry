@@ -10,7 +10,8 @@ from host.ledger import Ledger
 from host.physical_explore import validate_execution
 
 SCHEMA = 'aether-campaign/1'
-KINDS = ('discovery','portable','coopt','handoff')
+KINDS = ('discovery','portable','coopt','handoff','evolution','partition')
+LINEAGE_KINDS = ('discovery','portable','coopt')
 
 
 def fields(obj, required, optional=()):
@@ -79,6 +80,15 @@ def normalize(plan):
             integer(p.get('max_lut4',coopt.MAX_LUT4),1,coopt.MAX_LUT4)
             _,_,_,pairs=coopt.plan(p['training'],p['holdout'],limit)
             trials=(1+len(pairs))*len(seeds)
+        elif kind in ('evolution','partition'):
+            from host import routed_evolution, partition
+            if kind=='evolution':
+                normalized,trials=routed_evolution.config(p)
+            else:
+                normalized,_=partition.config(p)
+                trials=len(normalized['seeds']) if partition.plan(p)['choice']['cut'] is not None else 0
+            if normalized['timeout']!=timeout or workers!=1:
+                raise ValueError('expression research requires matching timeout and one worker')
         else:
             fields(p,('source','board','seed'))
             source=p['source']
@@ -124,6 +134,12 @@ def perform(job,root,known,limits,execute,*,source_paths=None):
     elif kind=='coopt':
         r=coopt.optimize(p['training'],p['holdout'],out,limit=p.get('limit',4),
                          max_lut4=p.get('max_lut4',coopt.MAX_LUT4),seeds=p['seeds'],**common)
+    elif kind=='evolution':
+        from host import routed_evolution
+        r=routed_evolution.run(p,out,execute=execute)
+    elif kind=='partition':
+        from host import partition
+        r=partition.run(p,out,execute=execute)
     else:
         config=known[p['source']]['params'].get('config')
         source=root/p['source'] if source_paths is None else source_paths[p['source']]
@@ -134,12 +150,12 @@ def perform(job,root,known,limits,execute,*,source_paths=None):
     if not isinstance(r,dict) or canonical(json.loads(data))!=canonical(r):
         raise ValueError('returned report differs from artifact')
     # No qualification field is interpreted before the identity check above.
-    return {'status':qualification_status(kind,r,out,execute),
+    return {'status':qualification_status(kind,r,out,execute,job=job),
             'report':artifact.relative_to(root).as_posix(),
             'report_sha256':hashlib.sha256(data).hexdigest()}
 
 
-def qualification_status(kind,r,out,execute):
+def qualification_status(kind,r,out,execute,*,job=None):
     """Interpret verified job report bytes, also used by recovery replay."""
     if kind=='discovery':
         passed=r['comparison_ready'] is True and r['area_choice'] is not None
@@ -147,6 +163,67 @@ def qualification_status(kind,r,out,execute):
         passed=r['all_requested_qualified'] is True
     elif kind=='coopt':
         passed=r['comparison_ready'] is True and r['choice'] is not None
+    elif kind in ('evolution','partition'):
+        from host import routed_evolution, partition
+        engine=routed_evolution if kind=='evolution' else partition
+        if job is None:
+            raise ValueError('expression report requires job identity')
+        raw=job['params']
+        normalized,bound=(routed_evolution.config(raw) if kind=='evolution' else
+                          (partition.config(raw)[0],job['routing_trials_bound']))
+        if (r['schema']!=engine.SCHEMA or canonical(r['config'])!=canonical(normalized)
+                or type(r['route_trials_bound']) is not int or r['route_trials_bound']!=bound
+                or type(r['route_trials_observed']) is not int
+                or not 0<=r['route_trials_observed']<=bound
+                or r['physical_validation']!='not_run' or r['manufacturing_authorized'] is not False
+                or r['status'] not in (('pass','fail') if execute else ('preview','fail'))):
+            raise ValueError('expression experiment identity mismatch')
+        if kind=='evolution':
+            training,holdout=r['training'],r['holdout']
+            ids=r['candidate_ids']; baseline=r['baseline']
+            if (not ids or len(ids)!=len(set(ids)) or set(ids)!=set(training)
+                    or set(ids)!=set(r['equivalence']) or baseline!=ids[0]
+                    or len(ids)>normalized['candidate_cap']):
+                raise ValueError('inconsistent evolution candidate bank')
+            front,choice=routed_evolution.select(training,baseline)
+            expected_holdout=set() if choice is None else {baseline,choice}
+            if (front!=r['training_pareto'] or choice!=r['training_choice']
+                    or set(holdout)!=expected_holdout
+                    or any(row['qualified'] and r['equivalence'][key]['stage']['status']!='pass'
+                           for key,row in training.items())):
+                raise ValueError('inconsistent evolution selection')
+            complete=choice is not None and all(row['qualified'] is True for row in holdout.values())
+            promoted=(choice if complete and choice!=baseline and
+                      routed_evolution.dominates(holdout[choice],holdout[baseline])
+                      and r['sources_unchanged'] is True else None)
+            passed=complete and r['sources_unchanged'] is True
+            verdict='confirmed_improvement' if promoted is not None else 'no_confirmed_improvement' if passed else 'unverified'
+            observed=sum(len(row['trials']) for row in [*training.values(),*holdout.values()])
+            if (r['comparison_ready'] is not passed or r['promoted']!=promoted
+                    or r['verdict']!=verdict or r['route_trials_observed']!=observed):
+                raise ValueError('inconsistent evolution verdict')
+        else:
+            expected=partition.plan(raw)
+            if any(canonical(r[k])!=canonical(v) for k,v in expected.items()):
+                raise ValueError('inconsistent partition plan')
+            q=r['qualification']; proof=r['composition']; choice=expected['choice']
+            if choice['cut'] is None:
+                complete=execute and q is None and proof is None
+            else:
+                complete=(execute and q is not None and q['qualified'] is True
+                          and proof is not None and proof['stage']['status']=='pass')
+                if complete:
+                    logic='ICESTORM_LC' if normalized['board']==board.ICE_BOARD else 'LUT4'
+                    complete=q['measurement']['resources'][logic]['used']<=normalized['max_logic_cells']
+            passed=complete and r['sources_unchanged'] is True
+            observed=0 if q is None else len(q['trials'])
+            if (canonical(r['deployment_choice'])!=canonical(choice if passed else None)
+                    or r['route_trials_observed']!=observed):
+                raise ValueError('inconsistent partition verdict')
+        if execute and (r['status']=='pass')!=passed:
+            raise ValueError('inconsistent expression qualification')
+        if not execute and r['status']!='preview':
+            raise ValueError('expression preview failed')
     else:
         passed=(canonical(pcb_handoff.verify_package(out))==canonical(r)
                 and r['manufacturing_authorized'] is False

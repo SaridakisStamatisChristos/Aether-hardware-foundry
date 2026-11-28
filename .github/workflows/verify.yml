@@ -13,6 +13,8 @@ jobs:
       - run: make coverage
       - name: Recovery-specific branch and statement coverage gate
         run: python -m coverage report --include=host/recovery.py --show-missing --fail-under=95
+      - name: Laboratory-specific branch and statement coverage gate
+        run: python -m coverage report --include=host/laboratory.py --show-missing --fail-under=95
       - name: Acceptance protocol loopback (not physical hardware)
         run: |
           mkdir -p build

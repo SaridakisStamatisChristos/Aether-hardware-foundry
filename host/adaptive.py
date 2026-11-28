@@ -105,8 +105,9 @@ def derive(ledger_path,key,*,budget=16,pool=DEFAULT_POOL):
         if row['status']!='pass':
             entry.update(decision='skip',reason='failed_or_blocked_parent_requires_review')
             continue
-        if kind=='handoff':
-            entry.update(decision='skip',reason='requirements_export_has_no_routing_trials')
+        if kind not in campaign.LINEAGE_KINDS:
+            entry.update(decision='skip',reason='requirements_export_has_no_routing_trials' if kind=='handoff'
+                         else 'expression_experiment_has_own_confirmation_protocol')
             continue
         expected=ident+'/report.json'
         # Recovery uses immutable, numbered attempt directories. The parent
