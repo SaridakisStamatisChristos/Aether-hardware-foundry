@@ -5,7 +5,20 @@ module engine(input wire clk, input wire rst, input wire req,
  reg [15:0] regs [0:7];
  reg [5:0] pc;
  reg halted, fault;
+`ifdef AHL_COMPACT_CPU
+ // Only one program-memory read is observable per command. Physical reset
+ // invalidates all words; protocol RESET retains them. Data RAM is never reset.
+ reg [63:0] program_valid;
+ wire [5:0] program_addr = (op == 8'h15) ? a[5:0] : pc;
+ wire [15:0] program_word = program_valid[program_addr] ? program_mem[program_addr] : 16'b0;
+ wire [15:0] ins = program_word;
+ always @(posedge clk) begin
+   if(!rst && req && op==8'h10 && a<64 && b<65536)
+      program_mem[a[5:0]] <= b[15:0];
+ end
+`else
  wire [15:0] ins = program_mem[pc];
+`endif
  wire [3:0] code = ins[15:12];
  wire [2:0] rd = ins[11:9], rs = ins[8:6];
  wire [63:0] product = a * b;
@@ -56,7 +69,11 @@ module engine(input wire clk, input wire rst, input wire req,
    if(rst) begin
     pc<=0; halted<=0; fault<=0; valid<=0; status<=0; result<=0;
     for(k=0;k<8;k=k+1) regs[k]<=0;
+`ifdef AHL_COMPACT_CPU
+    program_valid<=0;
+`else
     for(k=0;k<64;k=k+1) program_mem[k]<=0;
+`endif
    end else begin
     valid<=req;
     if(req) begin
@@ -66,7 +83,13 @@ module engine(input wire clk, input wire rst, input wire req,
        8'h01: result<=product;
        8'h02: result<={{31{dot[32]}},dot};
        8'h03: if(b==0) result<={58'b0,count}; else status<=2;
-       8'h10: if(a<64 && b<65536) program_mem[a[5:0]]<=b[15:0]; else status<=2;
+       8'h10: if(a<64 && b<65536) begin
+`ifdef AHL_COMPACT_CPU
+          program_valid[a[5:0]]<=1'b1;
+`else
+          program_mem[a[5:0]]<=b[15:0];
+`endif
+       end else status<=2;
        8'h11: if(a==0 && b==0) begin pc<=0; halted<=0; fault<=0; for(k=0;k<8;k=k+1) regs[k]<=0; end else status<=2;
        8'h12: if(a==0 && b==0) begin
           if(halted) result<={32'b0,state_word(pc,halted,fault)};
@@ -76,7 +99,13 @@ module engine(input wire clk, input wire rst, input wire req,
        end else status<=2;
        8'h13: if(a<8 && b==0) result<={48'b0,regs[a[2:0]]}; else status<=2;
        8'h14: if(a==0 && b==0) result<={32'b0,state_word(pc,halted,fault)}; else status<=2;
-       8'h15: if(a<64 && b==0) result<={48'b0,program_mem[a[5:0]]}; else status<=2;
+       8'h15: if(a<64 && b==0) begin
+`ifdef AHL_COMPACT_CPU
+          result<={48'b0,program_word};
+`else
+          result<={48'b0,program_mem[a[5:0]]};
+`endif
+       end else status<=2;
        default: status<=1;
       endcase
     end

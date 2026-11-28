@@ -78,14 +78,16 @@ def check_netlist(path, top=None):
 
 
 def build(target, out, *, execute=False, timeout=300, seed=42):
-    if target not in ('cpu', 'fir') or type(timeout) is not int or not 1 <= timeout <= 3600 or type(seed) is not int or not 0 <= seed < 2**31:
+    if target not in ('cpu', 'cpu-compact', 'fir') or type(timeout) is not int or not 1 <= timeout <= 3600 or type(seed) is not int or not 0 <= seed < 2**31:
         raise ValueError('invalid target, timeout or seed')
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=False)
     sources = {n: (ROOT/'rtl'/n).read_bytes() for n in ('uart.sv','lab_top.sv')}
     top = (BOARD/'top.sv').read_text(encoding='utf-8')
-    if target == 'cpu':
+    if target in ('cpu', 'cpu-compact'):
         sources['engine.sv'] = (ROOT/'rtl/engine.sv').read_bytes()
+        if target == 'cpu-compact':
+            sources['engine.sv'] = b'`define AHL_COMPACT_CPU\n' + sources['engine.sv']
     else:
         k = Kernel('fir', 8, 3, True, 3, None, (0,-7,8))
         a = CompactTree(k,'tree',k.length)
@@ -126,7 +128,7 @@ def build(target, out, *, execute=False, timeout=300, seed=42):
 
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--target',choices=['cpu','fir'],required=True)
+    p.add_argument('--target',choices=['cpu','cpu-compact','fir'],required=True)
     p.add_argument('--out',required=True,type=Path)
     p.add_argument('--execute',action='store_true')
     p.add_argument('--timeout',type=int,default=300)

@@ -18,6 +18,14 @@ rtl:
 	vvp build/tb_engine
 	iverilog -g2012 -Wall -s tb_uart -o build/tb_uart $(RTL) tests/tb_uart.sv
 	vvp build/tb_uart
+	iverilog -g2012 -Wall -DAHL_COMPACT_CPU -s tb_engine -o build/tb_engine_compact $(RTL) tests/tb_engine.sv
+	vvp build/tb_engine_compact
+	iverilog -g2012 -Wall -DAHL_COMPACT_CPU -s tb_uart -o build/tb_uart_compact $(RTL) tests/tb_uart.sv
+	vvp build/tb_uart_compact
+	iverilog -g2012 -Wall -s tb_program_memory -o build/tb_program_memory $(RTL) tests/tb_program_memory.sv
+	vvp build/tb_program_memory
+	iverilog -g2012 -Wall -DAHL_COMPACT_CPU -s tb_program_memory -o build/tb_program_memory_compact $(RTL) tests/tb_program_memory.sv
+	vvp build/tb_program_memory_compact
 
 synth:
 	mkdir -p build
