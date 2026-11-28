@@ -70,7 +70,7 @@ def explore(k, out, *, cycles=256, seed=20261128, execute=False, timeout=120):
         folder=out/a.name; folder.mkdir()
         rows,evidence=scoreboard(a,stream)
         sources={'kernel.sv':a.verilog(),'tb_kernel.sv':testbench(a,rows)}
-        for name,body in sources.items(): (folder/name).write_text(body,encoding='utf-8')
+        for name,body in sources.items(): (folder/name).write_bytes(body.encode('utf-8'))
         row={'name':a.name,'metrics':a.metrics(),'software':evidence,'sha256':{n:hashlib.sha256((folder/n).read_bytes()).hexdigest() for n in sources},
              'stages':{s:{'status':'not_run'} for s in ('compile','simulate','synthesize')}}
         if execute:

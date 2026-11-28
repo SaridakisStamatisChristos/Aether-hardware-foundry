@@ -64,6 +64,17 @@ module tb_uart;
   exchange(0,0,0,0,64'h10048574c);
   rst=1; repeat(4) @(negedge clk); rst=0;
   exchange(21,0,0,0,0); exchange(20,0,0,0,0);
+  // Reset abandons a partial frame and any response already in flight.
+  send_byte(8'ha5); send_byte(16);
+  rst=1; repeat(4) @(negedge clk); rst=0;
+  exchange(0,0,0,0,64'h10048574c);
+  make_frame(0,0,0);
+  fork
+   send_frame(frame);
+   begin wait(tx===0); @(negedge clk); rst=1; repeat(DIV*12) @(negedge clk); rst=0; end
+  join
+  silence;
+  exchange(0,0,0,0,64'h10048574c);
   $display("PASS UART end-to-end checks"); $finish;
  end
  initial begin #10000000; $fatal(1,"UART watchdog"); end

@@ -153,7 +153,7 @@ def build(expression,width,out,*,execute=False,timeout=120,**kwargs):
     for key in ids:
         c,row=entries[key]; folder=out/key; folder.mkdir()
         files={'generated_circuit.sv':c.verilog(),'tb_generated.sv':base.testbench(256),'miter.sv':miter(base,c)}
-        for n,s in files.items(): (folder/n).write_text(s,encoding='utf-8')
+        for n,s in files.items(): (folder/n).write_bytes(s.encode('utf-8'))
         stages={s:{'status':'not_run'} for s in ('compile','simulate','equivalence','synthesize')}
         if execute:
             stages['compile']=run_tool(folder,'iverilog',['-g2012','-s','tb_generated','-o','sim','generated_circuit.sv','tb_generated.sv'],timeout)

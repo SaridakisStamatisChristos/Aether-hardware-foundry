@@ -43,7 +43,10 @@ def test_bounds_and_tools(tmp_path,monkeypatch):
     with pytest.raises(ValueError): build(a,tmp_path/'bad',timeout=0)
     monkeypatch.setattr(d,'run_tool',lambda *args:{'status':'unavailable'})
     r=build(a,tmp_path/'a',execute=True); assert r['stages']['simulate']['status']=='not_run'
-    monkeypatch.setattr(d,'run_tool',lambda *args:{'status':'pass'})
+    def successful_tool(folder,name,args,timeout):
+        if name=='yosys': (folder/'netlist.json').write_text('{"modules":{"kernel_serial_top":{"cells":{}}}}')
+        return {'status':'pass'}
+    monkeypatch.setattr(d,'run_tool',successful_tool)
     r=build(a,tmp_path/'b',execute=True); assert all(s['status']=='pass' for s in r['stages'].values())
     assert json.loads((tmp_path/'b/report.json').read_text())['client']['packed_width']==32
     import sys

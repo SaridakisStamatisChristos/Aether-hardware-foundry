@@ -86,7 +86,7 @@ def build(expression, width, out, *, samples=1024, execute=False, timeout=120):
     files = {'baseline.sv': a.verilog(), 'generated_circuit.sv': b.verilog(),
              'tb_generated.sv': a.testbench(min(samples, 10000)), 'miter.sv': miter(a,b)}
     for name, body in files.items():
-        (out/name).write_text(body, encoding='utf-8')
+        (out/name).write_bytes(body.encode('utf-8'))
     report = {'schema': 1, 'expression': expression, 'width': width, 'ports': list(a.inputs),
               'baseline': metrics(a), 'optimized': metrics(b), 'differential': evidence,
               'sha256': {n: hashlib.sha256((out/n).read_bytes()).hexdigest() for n in files},
