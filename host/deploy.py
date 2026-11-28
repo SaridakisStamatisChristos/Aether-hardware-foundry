@@ -7,7 +7,7 @@ from pathlib import Path
 from host.architecture import Kernel, Architecture
 from host.precision import CompactTree
 from host.benchmark import workload
-from host.foundry import run_tool
+from host.foundry import run_tool, netlist_metrics
 from pico.kernel_client import RUN
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -82,20 +82,23 @@ def build(a,out,*,execute=False,timeout=120):
     if type(timeout) is not int or not 1<=timeout<=3600: raise ValueError('invalid timeout')
     k=a.kernel; top=wrapper(a); tb=fixture(a); out=Path(out).resolve(); out.mkdir(parents=True,exist_ok=False)
     sources={'kernel.sv':a.verilog(),'kernel_serial_top.sv':top,'tb_uart_kernel.sv':tb,'uart.sv':(ROOT/'rtl/uart.sv').read_text(),'lab_top.sv':(ROOT/'rtl/lab_top.sv').read_text()}
-    for name,src in sources.items(): (out/name).write_text(src)
+    for name,src in sources.items(): (out/name).write_bytes(src.encode('utf-8'))
     # Bundle just the controller dependencies. Run client interactively on Pico; no CPU demo.
     for name in ('kernel_client.py','protocol.py','main.py'):
         text=(ROOT/'pico'/name).read_text()
         if name=='main.py': text=text[:text.index("if __name__ == '__main__':")]
-        (out/name).write_text(text)
+        (out/name).write_bytes(text.encode('utf-8'))
     manifest={'identity':identity(a),'packed_width':k.width*k.length,'result_width':k.result_width,'two_ports':len(k.ports)==2}
-    (out/'run_kernel.py').write_text('from main import call\nfrom kernel_client import KernelClient\nclient = KernelClient(call, **'+repr(manifest)+')\nprint(client.run(0))\n')
-    report={'schema':1,'architecture':a.name,'kernel':asdict(k),'client':manifest,'sha256':{n:hashlib.sha256(s.encode()).hexdigest() for n,s in sources.items()},'stages':{s:{'status':'not_run'} for s in ('compile','simulate','synthesize')}}
+    (out/'run_kernel.py').write_bytes(('from main import call\nfrom kernel_client import KernelClient\nclient = KernelClient(call, **'+repr(manifest)+')\nprint(client.run(0))\n').encode('utf-8'))
+    report={'schema':1,'architecture':a.name,'kernel':asdict(k),'client':manifest,'sha256':{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(out.iterdir())},'stages':{s:{'status':'not_run'} for s in ('compile','simulate','synthesize')}}
     if execute:
         rtl=['uart.sv','lab_top.sv','kernel.sv','kernel_serial_top.sv']; stages=report['stages']
         stages['compile']=run_tool(out,'iverilog',['-g2012','-s','tb_uart_kernel','-o','sim',*rtl,'tb_uart_kernel.sv'],timeout)
         if stages['compile']['status']=='pass': stages['simulate']=run_tool(out,'vvp',['sim'],timeout)
         stages['synthesize']=run_tool(out,'yosys',['-p','read_verilog -sv '+' '.join(rtl)+'; synth -top kernel_serial_top; check -assert; write_json netlist.json'],timeout)
+        if stages['synthesize']['status']=='pass':
+            try: stages['synthesize']['netlist']=netlist_metrics(out/'netlist.json','kernel_serial_top')
+            except (OSError,ValueError,TypeError,KeyError) as exc: stages['synthesize'].update(status='error',error=str(exc))
     (out/'report.json').write_text(json.dumps(report,indent=2,sort_keys=True)+'\n')
     return report
 

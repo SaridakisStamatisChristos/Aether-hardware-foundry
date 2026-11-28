@@ -29,7 +29,7 @@ The structural area proxy weights each multiplier by width², add/sub by 2×widt
 
 ## Persistence and evidence
 
-The SQLite ledger uses unique output paths, an immediate write transaction and update/delete-denying triggers. Identical records are idempotent, including concurrent callers. It records SHA-256 of all regular files; added, deleted, modified and symlinked artifacts invalidate integrity. The ledger is local, not signed or tamper-proof against database administrators. Experiment paths are absolute and tied to the machine; moving a package requires re-indexing. Files should not be edited while a run is being indexed. A recorded failure remains a failure, never promoted by later runs. External tools can fail independently of software tests. Export the entire experiment directory to preserve evidence.
+The SQLite ledger uses unique output paths, an immediate write transaction and update/delete/replace-denying triggers. Identical records are idempotent, including concurrent callers. It records SHA-256 of all regular files; added, deleted, modified and symlinked artifacts (including a replaced root directory) invalidate integrity; special nonregular entries are rejected. The ledger is local, not signed or tamper-proof against database administrators. Experiment paths are absolute and tied to the machine; moving a package requires re-indexing. Files should not be edited while a run is being indexed. A recorded failure remains a failure, never promoted by later runs. External tools can fail independently of software tests. Export the entire experiment directory to preserve evidence.
 
 ## AGI Glyph declarative assurance contract
 
@@ -51,3 +51,11 @@ OmO: native recursive fallback (no runtime tools exposed); Trillion ACO/assuranc
 - RTL tools: unavailable in this environment. Apt update timed out. Example external stages record unavailable/not-run. CI definition expanded but no remote run was performed.
 - FPGA mapping, timing, power and physical Pico wiring: not verified.
 - General-purpose algorithm compilation and arbitrary behavioral synthesis remain outside the supported language. GUI is a compact local control surface, not a schematic editor.
+
+## Adversarial repair campaign 1
+
+- Baseline: d9e2400. Seven new regression cases failed on the original code (ledger replacement/root symlink/FIFO, missing/malformed/wrong-top netlists, and missing controller source hashes). All pass after repair.
+- Generated source is emitted as UTF-8 bytes with LF newlines to preserve hashes/replay across Windows and Linux. A Windows CI job exercises artifact generation and deployment.
+- The CPU vector generator additionally tests all 65,536 instruction encodings from reset state, observing the destination register. This does not exhaust all register states. UART tests exercise reset in partial receive and response transmit.
+- Four curated RTL mutants must compile and fail the expected simulation assertion. This is not exhaustive mutation coverage.
+- Local Python evidence: 357 passing tests, 97% combined statement/branch coverage, 285,828 generated command vectors. New HDL and Windows jobs require remote CI execution. Physical FPGA mapping, timing, power and hardware validation remain open.

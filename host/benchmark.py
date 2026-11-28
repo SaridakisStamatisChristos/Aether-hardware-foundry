@@ -70,7 +70,7 @@ def benchmark(k,out,*,count=64,seed=20261128,budgets=None,execute=False,timeout=
     for a in arch:
         folder=out/a.name; folder.mkdir(); rows, stats=measure(a,vectors)
         sources={'kernel.sv':a.verilog(),'tb_kernel.sv':testbench(a,rows)}
-        for name,src in sources.items(): (folder/name).write_text(src,encoding='utf-8')
+        for name,src in sources.items(): (folder/name).write_bytes(src.encode('utf-8'))
         stages={s:{'status':'not_run'} for s in ('compile','simulate','synthesize')}
         if execute:
             stages['compile']=run_tool(folder,'iverilog',['-g2012','-s','tb_kernel','-o','sim','kernel.sv','tb_kernel.sv'],timeout)

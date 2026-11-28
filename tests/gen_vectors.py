@@ -30,6 +30,9 @@ def main():
         for rd in range(8):
             for rs in range(8):
                 cmd(RESET); cmd(LOAD,0,ldi(rd,511)); cmd(LOAD,1,ldi(rs,257)); cmd(LOAD,2,rr(op,rd,rs)); cmd(STEP); cmd(STEP); cmd(STEP); cmd(REG,rd)
+    # Exhaust every instruction encoding, with the destination register observed.
+    for word in range(65536):
+        cmd(RESET); cmd(LOAD,0,word); cmd(STEP); cmd(REG,(word>>9)&7)
     Path('build').mkdir(exist_ok=True)
     Path('build/vectors.txt').write_text('\n'.join(lines)+'\n')
     print(f'{len(lines)} command vectors')
