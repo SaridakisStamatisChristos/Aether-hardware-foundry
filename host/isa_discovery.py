@@ -90,7 +90,7 @@ def sources(pair):
 
 
 def fixture(pair,identity,ps,rewritten):
-    m=Extended(pair,identity); rows=[]
+    m=Model() if pair is None else Extended(pair,identity); rows=[]
     def cmd(op,a=0,b=0):
         s,r=m.execute(op,a,b); rows.append(f'{op:02x} {a:08x} {b:08x} {s:02x} {r:016x}')
     def load(p):
@@ -156,12 +156,26 @@ def uart_fixture(pair,identity):
     return src.replace(marker,'\n'.join(lines)+'\n'+marker).encode()
 
 
-def build(corpus,out,*,execute=False,seeds=(42,7,101),timeout=600):
-    seeds=validate_execution(seeds,timeout,1); ps=programs(corpus); pair,scores=choose(ps)
-    qs=[rewrite(p,pair) for p in ps]; src,identity=sources(pair)
-    for p,q in zip(ps,qs):
-        if run_program(Model(),p)!=run_program(Extended(pair,identity),q): raise AssertionError('rewrite mismatch')
-    vectors=fixture(pair,identity,ps,qs); tb=testbench(); uart=uart_fixture(pair,identity)
+def build(corpus,out,*,execute=False,seeds=(42,7,101),timeout=600,pair=None,baseline=False):
+    seeds=validate_execution(seeds,timeout,1); ps=programs(corpus)
+    if type(baseline) is not bool or (baseline and pair is not None):
+        raise ValueError('invalid baseline/extension selection')
+    if baseline:
+        scores=[]; qs=ps
+        src=board.source_inputs('cpu-pipelined'); identity=0x10048574c
+        uart=(board.ROOT/'tests/tb_uart.sv').read_bytes()
+    else:
+        if pair is None:
+            pair,scores=choose(ps)
+        else:
+            if not isinstance(pair,tuple) or len(pair)!=2 or any(type(op) is not int or op not in OPS for op in pair):
+                raise ValueError('invalid forced pair')
+            scores=[{'pair':list(p),'saved':sum(len(q)-len(rewrite(q,p)) for q in ps)} for p in itertools.product(OPS,repeat=2)]
+        qs=[rewrite(p,pair) for p in ps]; src,identity=sources(pair)
+        for p,q in zip(ps,qs):
+            if run_program(Model(),p)!=run_program(Extended(pair,identity),q): raise AssertionError('rewrite mismatch')
+        uart=uart_fixture(pair,identity)
+    vectors=fixture(pair,identity,ps,qs); tb=testbench()
     out=Path(out).resolve(); out.mkdir(parents=True,exist_ok=False); check=out/'verify'; check.mkdir()
     for n,d in {**src,'vectors.txt':vectors,'tb_fused.sv':tb,'tb_uart.sv':uart}.items(): (check/n).write_bytes(d)
     stages={n:{'status':'not_run'} for n in ('compile','simulate','uart_compile','uart_simulate')}
@@ -173,11 +187,11 @@ def build(corpus,out,*,execute=False,seeds=(42,7,101),timeout=600):
     functional=all(s['status']=='pass' for s in stages.values()); trials=[]; reuse=None
     if not execute or functional:
         for seed in seeds:
-            folder=out/str(seed); r=board.build_sources('fused-cpu',folder,src,execute=execute,timeout=timeout,seed=seed,reuse_map=reuse)
+            folder=out/str(seed); r=board.build_sources('cpu-pipelined' if baseline else 'fused-cpu',folder,src,execute=execute,timeout=timeout,seed=seed,reuse_map=reuse)
             if r['source_sha256']!={n:hashlib.sha256(d).hexdigest() for n,d in src.items()} or r['seed']!=seed: raise ValueError('trial identity mismatch')
             if execute and reuse is None and r['stages']['map']['status']=='pass' and r.get('mapped_sha256'): reuse=folder
             trials.append(r)
-    report={'schema':1,'pair':list(pair),'scores':scores,'identity':identity,'original_programs':ps,'rewritten_programs':qs,
+    report={'schema':1,'pair':list(pair) if pair is not None else None,'scores':scores,'identity':identity,'original_programs':ps,'rewritten_programs':qs,
             'original_steps':sum(map(len,ps)),'rewritten_steps':sum(map(len,qs)),'vectors':len(vectors.splitlines()),'vector_sha256':hashlib.sha256(vectors).hexdigest(),
             'stages':stages,'trials':trials,'qualified':functional and len(trials)==len(seeds) and all(t['qualified'] for t in trials),'physical_validation':'not_run'}
     (out/'report.json').write_text(json.dumps(report,indent=2,sort_keys=True,allow_nan=False)+'\n',encoding='utf-8')

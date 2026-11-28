@@ -16,7 +16,7 @@ from host.physical_explore import validate_execution
 
 # A deterministic, bounded exhaustive enumeration, not a heuristic search.
 DEFAULT_SEEDS = (42, 7)
-RESOURCE_KEYS = ('LUT4', 'DFF', 'MULT18X18', 'MULT36X36', 'BSRAM')
+RESOURCE_KEYS = ('LUT4', 'DFF', 'MULT9X9', 'MULT18X18', 'MULT36X36', 'MULTADDALU18X18', 'MULTALU18X18', 'MULTALU36X18', 'ALU54D', 'PADD9', 'PADD18', 'BSRAM', 'RAM16SDP4')
 
 
 def bank(k, *, optimized=False):

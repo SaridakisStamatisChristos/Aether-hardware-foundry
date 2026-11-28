@@ -1,0 +1,6 @@
+[
+  "LDI r0,127\nLDI r1,31\nADD r0,r1\nXOR r0,r1\nADD r0,r1\nXOR r0,r1\nHALT",
+  "LDI r3,255\nADD r3,r3\nXOR r3,r3\nSUB r3,r3\nHALT",
+  "LDI r2,17\nLDI r4,5\nXOR r2,r4\nSUB r2,r4\nHALT",
+  "LDI r0,3\nLDI r1,9\nAND r0,r1\nOR r0,r1\nHALT"
+]
