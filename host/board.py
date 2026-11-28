@@ -1,0 +1,140 @@
+"""Device-specific Gowin build; never programs physical hardware."""
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+import shutil
+import subprocess
+from host.architecture import Kernel
+from host.precision import CompactTree
+from host.deploy import wrapper
+
+ROOT = Path(__file__).resolve().parents[1]
+BOARD = ROOT / 'boards/tang_nano_9k_usb'
+TOP = 'tang_nano_9k_usb'
+DEVICE = 'GW1NR-LV9QN88PC6/I5'
+FAMILY = 'GW1N-9C'
+FREQUENCY = 27.0
+
+
+def timing_metrics(path):
+    report = json.loads(Path(path).read_text(encoding='utf-8'))
+    clocks, usage = report['fmax'], report['utilization']
+    if not isinstance(clocks, dict) or not clocks or not isinstance(usage, dict) or not usage:
+        raise ValueError('missing timing or utilization evidence')
+    for name, row in clocks.items():
+        achieved, constraint = row['achieved'], row['constraint']
+        if any(type(x) not in (int, float) or not math.isfinite(x) for x in (achieved, constraint)):
+            raise ValueError(f'invalid clock metrics: {name}')
+        if constraint < FREQUENCY - 0.001 or achieved < max(constraint, FREQUENCY):
+            raise ValueError(f'clock timing failed: {name}: {achieved} MHz / {constraint} MHz')
+    # Gowin DSP packing inserts DUMMY_CELL cluster placeholders; they occupy
+    # already-reserved DSP sublocations, not an independently available BEL type.
+    # See nextpnr dffbd712, himbaechel/uarch/gowin/pack_dsp.cc.
+    physical_resources = False
+    for name, row in usage.items():
+        used, available = row['used'], row['available']
+        if type(used) is not int or type(available) is not int or used < 0 or available < 0:
+            raise ValueError(f'invalid utilization: {name}')
+        if name == 'DUMMY_CELL' and available == 0:
+            continue
+        if used > available:
+            raise ValueError(f'invalid utilization: {name}')
+        if name != 'DUMMY_CELL' and available > 0:
+            physical_resources = True
+    if not physical_resources:
+        raise ValueError('missing physical resource utilization evidence')
+    # Preserve the unmodified counts for auditing, including DUMMY_CELL.
+    return {'fmax': clocks, 'utilization': usage}
+
+
+def stage(folder, name, args, timeout):
+    log = folder / (name + '.log')
+    if shutil.which(args[0]) is None:
+        return {'status': 'unavailable', 'argv': args}
+    result = {'argv': args, 'log': log.name}
+    try:
+        with log.open('wb') as stream:
+            p = subprocess.run(args, cwd=folder, stdout=stream, stderr=subprocess.STDOUT,
+                               timeout=timeout, check=False)
+        result.update(status='pass' if p.returncode == 0 else 'fail', returncode=p.returncode)
+    except subprocess.TimeoutExpired:
+        result.update(status='timeout')
+    except OSError as exc:
+        result.update(status='error', error=str(exc))
+    return result
+
+
+def check_netlist(path, top=None):
+    modules = json.loads(path.read_text(encoding='utf-8'))['modules']
+    if not isinstance(modules, dict) or not modules:
+        raise ValueError('missing mapped netlist modules')
+    if top is not None:
+        expected = {'clk': 'input', 'reset_n': 'input', 'uart_rx_pin': 'input', 'uart_tx_pin': 'output'}
+        ports = modules[top]['ports']
+        if {name: row['direction'] for name, row in ports.items()} != expected or any(len(row['bits']) != 1 for row in ports.values()):
+            raise ValueError('wrong board port contract')
+
+
+def build(target, out, *, execute=False, timeout=300, seed=42):
+    if target not in ('cpu', 'fir') or type(timeout) is not int or not 1 <= timeout <= 3600 or type(seed) is not int or not 0 <= seed < 2**31:
+        raise ValueError('invalid target, timeout or seed')
+    out = Path(out).resolve()
+    out.mkdir(parents=True, exist_ok=False)
+    sources = {n: (ROOT/'rtl'/n).read_bytes() for n in ('uart.sv','lab_top.sv')}
+    top = (BOARD/'top.sv').read_text(encoding='utf-8')
+    if target == 'cpu':
+        sources['engine.sv'] = (ROOT/'rtl/engine.sv').read_bytes()
+    else:
+        k = Kernel('fir', 8, 3, True, 3, None, (0,-7,8))
+        a = CompactTree(k,'tree',k.length)
+        sources['kernel.sv'] = a.verilog().encode('utf-8')
+        sources['kernel_serial_top.sv'] = wrapper(a).encode('utf-8')
+        top = top.replace('lab_top #', 'kernel_serial_top #')
+    sources['top.sv'] = top.encode('utf-8')
+    sources['pins.cst'] = (BOARD/'pins.cst').read_bytes()
+    for name, data in sources.items():
+        (out/name).write_bytes(data)
+    stages = {name: {'status': 'not_run'} for name in ('map','route','pack')}
+    report = {'schema': 1, 'target': target, 'board': 'tang_nano_9k_usb', 'device': DEVICE,
+              'family': FAMILY, 'clock_mhz': FREQUENCY, 'seed': seed,
+              'stages': stages, 'source_sha256': {n: hashlib.sha256(d).hexdigest() for n,d in sources.items()},
+              'physical_validation': 'not_run', 'qualified': False}
+    commands = [('map', ['yosys','-p','read_verilog -sv '+' '.join(n for n in sources if n.endswith('.sv'))+f'; synth_gowin -top {TOP} -json mapped.json; check -assert']),
+                ('route', ['nextpnr-himbaechel','--device',DEVICE,'--vopt','family='+FAMILY,'--vopt','cst=pins.cst','--json','mapped.json','--write','routed.json','--report','timing.json','--freq',str(FREQUENCY),'--seed',str(seed)]),
+                ('pack', ['gowin_pack','-d',FAMILY,'-o','image.fs','routed.json'])]
+    if execute:
+        for name, args in commands:
+            result = stages[name] = stage(out,name,args,timeout)
+            if result['status'] != 'pass': break
+            try:
+                if name == 'map': check_netlist(out/'mapped.json', TOP)
+                elif name == 'route':
+                    check_netlist(out/'routed.json')
+                    report['timing'] = timing_metrics(out/'timing.json')
+                else:
+                    data = (out/'image.fs').read_bytes()
+                    if not data: raise ValueError('empty bitstream')
+                    report['bitstream_sha256'] = hashlib.sha256(data).hexdigest()
+            except (OSError,ValueError,TypeError,KeyError,AttributeError) as exc:
+                result.update(status='error',error=str(exc)); break
+        report['qualified'] = all(s['status']=='pass' for s in stages.values())
+    (out/'report.json').write_bytes((json.dumps(report,indent=2,sort_keys=True,allow_nan=False)+'\n').encode('utf-8'))
+    return report
+
+
+def main(argv=None):
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--target',choices=['cpu','fir'],required=True)
+    p.add_argument('--out',required=True,type=Path)
+    p.add_argument('--execute',action='store_true')
+    p.add_argument('--timeout',type=int,default=300)
+    p.add_argument('--seed',type=int,default=42)
+    a=p.parse_args(argv)
+    r=build(a.target,a.out,execute=a.execute,timeout=a.timeout,seed=a.seed)
+    print(json.dumps(r,indent=2,sort_keys=True))
+    return int(a.execute and not r['qualified'])
+
+
+if __name__=='__main__': raise SystemExit(main())
