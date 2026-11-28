@@ -11,6 +11,8 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y iverilog yosys xvfb xauth python3-tk
       - run: python -m pip install pytest coverage
       - run: make coverage
+      - name: Recovery-specific branch and statement coverage gate
+        run: python -m coverage report --include=host/recovery.py --show-missing --fail-under=95
       - name: Acceptance protocol loopback (not physical hardware)
         run: |
           mkdir -p build

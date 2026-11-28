@@ -112,7 +112,7 @@ def source_manifest():
     return result
 
 
-def perform(job,root,known,limits,execute):
+def perform(job,root,known,limits,execute,*,source_paths=None):
     p=job['params']; kind=job['kind']; out=root/job['id']
     common={'execute':execute,'workers':limits['workers'],'timeout':limits['timeout']}
     if kind=='discovery':
@@ -126,13 +126,21 @@ def perform(job,root,known,limits,execute):
                          max_lut4=p.get('max_lut4',coopt.MAX_LUT4),seeds=p['seeds'],**common)
     else:
         config=known[p['source']]['params'].get('config')
-        r=pcb_handoff.export(root/p['source'],out,p['board'],p['seed'],config=config)
+        source=root/p['source'] if source_paths is None else source_paths[p['source']]
+        r=pcb_handoff.export(source,out,p['board'],p['seed'],config=config)
     artifact=out/('handoff.json' if kind=='handoff' else 'report.json')
     # Read once: qualification and the recorded hash must refer to the same bytes.
     data=artifact.read_bytes()
     if not isinstance(r,dict) or canonical(json.loads(data))!=canonical(r):
         raise ValueError('returned report differs from artifact')
     # No qualification field is interpreted before the identity check above.
+    return {'status':qualification_status(kind,r,out,execute),
+            'report':artifact.relative_to(root).as_posix(),
+            'report_sha256':hashlib.sha256(data).hexdigest()}
+
+
+def qualification_status(kind,r,out,execute):
+    """Interpret verified job report bytes, also used by recovery replay."""
     if kind=='discovery':
         passed=r['comparison_ready'] is True and r['area_choice'] is not None
     elif kind=='portable':
@@ -143,9 +151,7 @@ def perform(job,root,known,limits,execute):
         passed=(canonical(pcb_handoff.verify_package(out))==canonical(r)
                 and r['manufacturing_authorized'] is False
                 and r['physical_validation']=='not_run')
-    return {'status':('pass' if passed else 'fail') if execute else 'preview',
-            'report':artifact.relative_to(root).as_posix(),
-            'report_sha256':hashlib.sha256(data).hexdigest()}
+    return ('pass' if passed else 'fail') if execute else 'preview'
 
 def run(plan,out,ledger_path,*,execute=False):
     if type(execute) is not bool: raise ValueError('invalid execution mode')
@@ -197,9 +203,20 @@ def verify(ledger_path,key):
     if not Path(ledger_path).is_file() or Path(ledger_path).is_symlink():
         raise ValueError('missing or unsafe ledger')
     ledger=Ledger(ledger_path)
-    if not any(r['id']==key and r['kind']=='campaign' for r in ledger.list()):
+    row=next((r for r in ledger.list() if r['id']==key and r['kind']=='campaign'),None)
+    if row is None:
         raise ValueError('unknown campaign ID')
-    return ledger.verify(key)
+    if not ledger.verify(key):
+        return False
+    root=Path(row['folder'])
+    if (root/'checkpoint.json').exists():
+        from host import recovery
+        try:
+            recovery.sealed_journal(root,recovery.read(root/'plan.json'),
+                                    recovery.read(root/'report.json'),Path(ledger_path).resolve())
+        except (ValueError,OSError,KeyError,TypeError):
+            return False
+    return True
 
 
 def main(argv=None):
