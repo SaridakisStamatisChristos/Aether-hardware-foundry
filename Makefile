@@ -1,5 +1,5 @@
 PYTHON ?= python3
-RTL = rtl/engine.sv rtl/uart.sv rtl/lab_top.sv
+RTL = rtl/engine.sv rtl/engine_pipeline.sv rtl/uart.sv rtl/lab_top.sv
 .PHONY: test coverage demo rtl synth generated verify clean
 
 test:
@@ -18,6 +18,22 @@ rtl:
 	vvp build/tb_engine
 	iverilog -g2012 -Wall -s tb_uart -o build/tb_uart $(RTL) tests/tb_uart.sv
 	vvp build/tb_uart
+	iverilog -g2012 -Wall -DAHL_COMPACT_CPU -s tb_engine -o build/tb_engine_compact $(RTL) tests/tb_engine.sv
+	vvp build/tb_engine_compact
+	iverilog -g2012 -Wall -DAHL_COMPACT_CPU -s tb_uart -o build/tb_uart_compact $(RTL) tests/tb_uart.sv
+	vvp build/tb_uart_compact
+	iverilog -g2012 -Wall -s tb_program_memory -o build/tb_program_memory $(RTL) tests/tb_program_memory.sv
+	vvp build/tb_program_memory
+	iverilog -g2012 -Wall -DAHL_COMPACT_CPU -s tb_program_memory -o build/tb_program_memory_compact $(RTL) tests/tb_program_memory.sv
+	vvp build/tb_program_memory_compact
+	iverilog -g2012 -Wall -DAHL_PIPELINED_CPU -s tb_engine -o build/tb_engine_pipeline $(RTL) tests/tb_engine.sv
+	vvp build/tb_engine_pipeline
+	iverilog -g2012 -Wall -DAHL_PIPELINED_CPU -s tb_uart -o build/tb_uart_pipeline $(RTL) tests/tb_uart.sv
+	vvp build/tb_uart_pipeline
+	iverilog -g2012 -Wall -DAHL_PIPELINED_CPU -s tb_program_memory -o build/tb_program_memory_pipeline $(RTL) tests/tb_program_memory.sv
+	vvp build/tb_program_memory_pipeline
+	iverilog -g2012 -Wall -s tb_pipeline_abort -o build/tb_pipeline_abort $(RTL) tests/tb_pipeline_abort.sv
+	vvp build/tb_pipeline_abort
 
 synth:
 	mkdir -p build
