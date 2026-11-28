@@ -1,0 +1,21 @@
+{
+  "expression": "a*7+b*7",
+  "width": 8,
+  "board": "icebreaker_usb",
+  "training_seeds": [
+    42,
+    7
+  ],
+  "holdout_seeds": [
+    101
+  ],
+  "candidate_cap": 4,
+  "route_budget": 10,
+  "search_seed": 42,
+  "search_budget": 48,
+  "generations": 3,
+  "population": 4,
+  "timeout": 600,
+  "vector_seed": 123,
+  "holdout_vector_seed": 456
+}

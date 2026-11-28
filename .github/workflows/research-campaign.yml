@@ -53,6 +53,11 @@ jobs:
         run: |
           source "$RUNNER_TEMP/oss-cad-suite/environment"
           /usr/bin/python3 -m tests.lineage_demo
+      - name: Real routed evolutionary circuit comparison
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/oss-cad-suite/environment"
+          /usr/bin/python3 -m tests.routed_evolution_demo
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -66,4 +71,5 @@ jobs:
             build/followup-result.json
             build/recovery-demo/
             build/lineage-demo/
+            build/routed-evolution/
           if-no-files-found: error
