@@ -23,7 +23,8 @@ The selected cut is frozen before qualification. The whole composition
 (including optimized hardware cone and residual IR) must pass all-input
 Yosys SAT equivalence against the original expression. Software differential
 vectors and disjoint input holdout are checked separately; the board UART
-test qualifies the optimized cone against its original semantics. Actual
+test qualifies the optimized cone against its original semantics using the
+actual projected software training and holdout corpus. Actual
 map/route/pack must pass for every requested seed, and the measured routed
 logic-cell count must meet the specified budget. No alternative is silently
 selected after failed qualification. CPU-only requires no device routing.

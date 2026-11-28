@@ -227,7 +227,16 @@ def run(raw,out,*,execute=False):
                                'cut_input_order':list(core.inputs),'placeholder':placeholder}
         if not execute or stage['status']=='pass':
             common,ident=routed.common_sources(core,p['board'])
-            rows=routed.vectors(core,p['holdout_vector_seed'])
+            # Project the actual end-to-end software corpus into the exact
+            # hardware cut input order, so the RTL UART oracle covers the same
+            # calls rather than an unrelated set of cone vectors.
+            projected={}
+            for row in train+hold:
+                values={n:(row['packed']>>(i*base.width))&base.mask for i,n in enumerate(base.inputs)}
+                packed=pack(core,values)
+                projected[packed]={'packed':packed,'expected':core.evaluate({n:values[n] for n in core.inputs})}
+            rows=list(projected.values())
+            result['projected_rtl_vectors']=len(rows)
             q=routed.evaluate(core,implementation,out/'fpga',p,p['seeds'],rows,common,ident,execute)
             result['qualification']=q
             result['route_trials_observed']=len(q['trials'])

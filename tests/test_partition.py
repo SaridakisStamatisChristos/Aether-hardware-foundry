@@ -119,6 +119,7 @@ def test_preview_and_executed(tmp_path,lab):
     assert report['qualification']['qualified']
     assert report['composition']['stage']['status']=='pass'
     assert report['software_vectors']==48
+    assert 1<=report['projected_rtl_vectors']<=48
     assert lab.count('composition')==1 and lab.count('route')==2
     assert Ledger(tmp_path/'db').verify(key)
     miter=(tmp_path/'run/composition.sv').read_text()
