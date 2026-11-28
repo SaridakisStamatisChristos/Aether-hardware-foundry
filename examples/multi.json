@@ -1,0 +1,5 @@
+[
+  {"name":"dot","kernel":{"kind":"dot","width":4,"length":2,"fraction":1},"architecture":"compact"},
+  {"name":"fir","kernel":{"kind":"fir","width":5,"length":5,"fraction":1,"output_width":6,"coefficients":[0,-15,1,7,2]},"architecture":"datapath_source"},
+  {"name":"squares","kernel":{"kind":"squares","width":4,"length":3,"signed":false},"architecture":"folded","lanes":1}
+]

@@ -135,6 +135,17 @@ def build(target, out, *, execute=False, timeout=300, seed=42, reuse_map=None, a
     if reuse_map is not None and not execute:
         raise ValueError('mapping reuse requires execution')
     sources = source_inputs(target, architecture=architecture)
+    return build_sources(target, out, sources, execute=execute, timeout=timeout, seed=seed, reuse_map=reuse_map)
+
+
+def build_sources(target, out, sources, *, execute=False, timeout=300, seed=42, reuse_map=None):
+    """Internal device pipeline for generated, trusted source dictionaries."""
+    if type(timeout) is not int or not 1 <= timeout <= 3600 or type(seed) is not int or not 0 <= seed < 2**31:
+        raise ValueError('invalid timeout or seed')
+    if reuse_map is not None and not execute:
+        raise ValueError('mapping reuse requires execution')
+    if not {'top.sv','pins.cst'} <= set(sources) or any(n in ('.','..') or Path(n).name != n or not n.isascii() or not all(c.isalnum() or c in '._' for c in n) or not isinstance(d,bytes) for n,d in sources.items()):
+        raise ValueError('invalid generated source set')
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=False)
     for name, data in sources.items():
