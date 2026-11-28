@@ -226,7 +226,7 @@ def execute_attempt(root, job, number, fd):
     subprocess.run(args, pass_fds=(fd,), start_new_session=True, check=True)
 
 
-def check_result(folder, job, execute, manifest):
+def check_result(folder, job, execute, manifest, identity):
     result = read(folder/'result.json')
     status = result.get('status')
     if status == 'error':
@@ -243,6 +243,9 @@ def check_result(folder, job, execute, manifest):
             raise ValueError('invalid attempt result evidence')
         report_path=folder/expected
         report=json.loads(report_path.read_bytes())
+        if job['kind'] in ('evolution','partition') and any(
+                c.canonical(report[k])!=c.canonical(identity[k]) for k in ('sources','toolchain')):
+            raise ValueError('expression attempt provenance mismatch')
         if c.qualification_status(job['kind'],report,report_path.parent,execute,job=job)!=status:
             raise ValueError('attempt qualification status mismatch')
         result = {**result, 'report': folder.relative_to(folder.parents[2]).as_posix()+'/'+expected}
@@ -323,7 +326,7 @@ def validate(root, journal, identity, jobs, execute, *, sealed=False):
                             raise ValueError('completed attempt has interruption reason')
                         if n!=len(attempts) or state not in TERMINAL:
                             raise ValueError('invalid completed attempt')
-                        expected = check_result(folder,job,execute,attempt['manifest'])
+                        expected = check_result(folder,job,execute,attempt['manifest'],identity)
                 else:
                     raise ValueError('unknown attempt phase')
             if ((state=='running') != (attempts[-1]['state']=='running')
@@ -512,7 +515,7 @@ def run(plan, out, ledger_path, *, execute=False, resume=False):
                 execute_attempt(root,job,number,fd)
                 group_quiet(folder)
                 files=inventory(folder,durable=True)
-                result=check_result(folder,job,execute,files)
+                result=check_result(folder,job,execute,files,identity)
                 attempt.update(state='completed',manifest=files)
             entry.update(state=result['status'],result=result)
             results[ident]=result

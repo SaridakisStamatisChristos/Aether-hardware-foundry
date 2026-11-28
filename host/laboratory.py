@@ -325,6 +325,7 @@ def run(raw,out,ledger_path,*,resume=False,max_steps=None,verify_only=False):
     if type(resume) is not bool or type(verify_only) is not bool or (verify_only and not resume):
         raise ValueError('invalid laboratory mode')
     if max_steps is not None:
+        if verify_only: raise ValueError('verification cannot dispatch')
         c.integer(max_steps,0,MAX_EXPERIMENTS)
     pol=config(raw)
     root,db=recovery.safe_path(out),recovery.safe_path(ledger_path)

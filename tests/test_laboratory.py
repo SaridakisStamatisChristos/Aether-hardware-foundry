@@ -1,0 +1,257 @@
+"""Adversarial laboratory replay and unified recovery integration."""
+import copy
+import json
+import os
+from pathlib import Path
+import pytest
+
+from host import adaptive, board, campaign as c, laboratory as lab, lineage, partition, portable, recovery as r
+from host.ledger import Ledger
+from tests.test_portable import mock_stage
+from tests.test_recovery import Cut
+
+pytestmark=pytest.mark.skipif(os.name!='posix',reason='POSIX recovery backend')
+
+
+def config():
+    p=json.loads((board.ROOT/'examples/laboratory.json').read_text())
+    for w in p['workloads']:
+        w['partition']['width']=4
+        w['partition']['max_packed_bits']=8
+        w['partition']['timeout']=60
+        if 'evolution' in w:
+            w['evolution']['width']=4
+            w['evolution']['timeout']=60
+            w['evolution']['candidate_cap']=3
+            w['evolution']['route_budget']=8
+            w['evolution']['search_budget']=16
+            w['evolution']['generations']=2
+    p['root_plan']['limits']['timeout']=60
+    return p
+
+
+@pytest.fixture
+def fixture(tmp_path,monkeypatch):
+    outcomes={}; calls=[]
+    def qualify(target,out,**kw):
+        seed=kw['seeds'][0]; calls.append(('portable',seed))
+        outcome=outcomes.get(seed,0.5)
+        if outcome=='error': raise OSError('tool error')
+        passed=outcome!='fail'
+        report={'schema':1,'target':target,'seeds':kw['seeds'],'all_requested_qualified':passed,
+                'boards':[{'board':bid,'device':board.board_parameters(bid)[1],
+                           'family':board.board_parameters(bid)[2],
+                           'clock_mhz':board.board_parameters(bid)[3],
+                           'qualified':passed,'measurement':{'min_fmax_mhz':
+                               board.board_parameters(bid)[3]*(1+(outcome if passed else 0))}}
+                          for bid in kw['boards']]}
+        out.mkdir(); c.write_json(out/'report.json',report)
+        return report
+    monkeypatch.setattr(portable,'qualify',qualify)
+    monkeypatch.setattr(r,'tool_identity',lambda execute:{'fixture':execute})
+    monkeypatch.setattr(r,'group_quiet',lambda folder:None)
+    def worker(root,job,n,fd):
+        r.worker(str(root),job['id'],n)
+    monkeypatch.setattr(r,'execute_attempt',worker)
+    def stage(folder,name,args,timeout):
+        if name=='route': calls.append(('route',folder.name))
+        return mock_stage(folder,name,args,timeout)
+    monkeypatch.setattr(board,'stage',stage)
+    return tmp_path/'lab',tmp_path/'ledger.db',outcomes,calls,worker
+
+
+def run(fixture,p=None,**kw):
+    return lab.run(config() if p is None else p,fixture[0],fixture[1],**kw)
+
+
+def test_integrated_autonomous_run(fixture):
+    root,db,_,calls,_=fixture
+    p=config(); report,key=run(fixture,p)
+    assert report['stop_reason']=='workload_frontier_exhausted'
+    assert report['experiments']==6
+    assert [e['action']['phase'] for e in report['events']]==[
+        'root','lineage','lineage','partition','evolution','partition']
+    assert [e['action'].get('workload') for e in report['events'][3:]]==[
+        'hybrid','hybrid','cheap-control']
+    assert report['events'][3]['result']['mode']=='mixed'
+    assert report['events'][4]['result']['verdict']=='no_confirmed_improvement'
+    assert report['events'][5]['result']['mode']=='software'
+    assert report['hypotheses'][0]['seen_seeds']==[42,7,101]
+    assert report['hypotheses'][0]['verdict']=='confirmed'
+    assert report['charged_attempt_trials']==3+2+8
+    assert report['charged_attempt_trials']<=p['max_attempt_trials']
+    assert Ledger(db).verify(key)
+    assert len(Ledger(db).list())==10
+    assert all(c.verify(db,e['campaign_id']) for e in report['events'])
+    assert calls[:3]==[('portable',42),('portable',7),('portable',101)]
+    before=list(calls); inventory=r.inventory(root)
+    assert run(fixture,p,resume=True)==(report,key)
+    assert run(fixture,p,resume=True,verify_only=True)==(report,key)
+    assert calls==before and r.inventory(root)==inventory
+
+
+def test_pause_and_resume(fixture):
+    root,db,_,calls,_=fixture
+    report,key=run(fixture,max_steps=0)
+    assert report['status']=='paused' and report['experiments']==0 and key is None
+    assert not calls
+    report,key=run(fixture,resume=True,max_steps=2)
+    assert report['status']=='paused' and report['experiments']==2
+    assert calls==[('portable',42),('portable',7)]
+    with pytest.raises(ValueError,match='not sealed'): run(fixture,resume=True,verify_only=True)
+    report,key=run(fixture,resume=True)
+    assert report['experiments']==6 and Ledger(db).verify(key)
+    assert calls.count(('portable',42))==1 and calls.count(('portable',7))==1
+
+
+def test_interrupt_expression_attempt(fixture,monkeypatch):
+    root,db,_,calls,worker=fixture
+    def cut(root,job,n,fd):
+        worker(root,job,n,fd)
+        if job['kind']=='partition': raise Cut()
+    monkeypatch.setattr(r,'execute_attempt',cut)
+    with pytest.raises(Cut): run(fixture)
+    assert len([x for x in Ledger(db).list() if x['kind']=='campaign'])==3
+    folder=root/'campaign-003/attempts/experiment/1'
+    before=r.inventory(folder)
+    monkeypatch.setattr(r,'execute_attempt',worker)
+    report,key=run(fixture,resume=True)
+    assert report['events'][3]['charged_attempt_trials']==4
+    assert report['charged_attempt_trials']==15
+    assert r.inventory(folder)==before and Ledger(db).verify(key)
+    assert calls.count(('portable',42))==1
+    j=r.load(root/'campaign-003')
+    assert [a['state'] for a in j['jobs'][0]['attempts']]==['interrupted','completed']
+
+
+@pytest.mark.parametrize('kind',['lineage','laboratory'])
+def test_cut_after_record_file(fixture,monkeypatch,kind):
+    root,db,_,calls,_=fixture
+    old=Ledger.record
+    def cut(self,k,folder):
+        if k==kind: raise Cut()
+        return old(self,k,folder)
+    monkeypatch.setattr(Ledger,'record',cut)
+    with pytest.raises(Cut): run(fixture)
+    before=list(calls)
+    monkeypatch.setattr(Ledger,'record',old)
+    report,key=run(fixture,resume=True)
+    assert report['experiments']==6 and Ledger(db).verify(key)
+    assert calls.count(('portable',42))==1
+    if kind=='laboratory': assert calls==before
+
+
+@pytest.mark.parametrize('changes,reason,n',[
+    ({'max_experiments':1},'experiment_limit',1),
+    ({'max_attempt_trials':5},'attempt_budget',3)])
+def test_stop_before_dispatch(fixture,changes,reason,n):
+    p=config(); p.update(changes)
+    report,key=run(fixture,p)
+    assert report['stop_reason']==reason and report['experiments']==n
+    assert not any(k=='route' for k,_ in fixture[3])
+    assert Ledger(fixture[1]).verify(key)
+
+
+@pytest.mark.parametrize('outcome',['fail','error',0.0])
+def test_negative_lineage(fixture,outcome):
+    p=config(); p['lineage_policy']['min_margin_ppm']=100_000
+    fixture[2][42]=outcome
+    report,key=run(fixture,p)
+    assert report['stop_reason']=='no_confirmed_lineage'
+    assert report['experiments']==1 and fixture[3]==[('portable',42)]
+    assert Ledger(fixture[1]).verify(key)
+
+
+def test_failed_partition_does_not_promote_or_retry(fixture,monkeypatch):
+    def stage(folder,name,args,timeout):
+        if name=='composition': return {'status':'fail'}
+        return mock_stage(folder,name,args,timeout)
+    monkeypatch.setattr(board,'stage',stage)
+    report,_=run(fixture)
+    assert [e['action']['phase'] for e in report['events']]==[
+        'root','lineage','lineage','partition','partition']
+    assert report['events'][3]['status']=='fail'
+    assert report['events'][3]['result']['mode'] is None
+    assert report['events'][4]['result']['mode']=='software'
+
+
+@pytest.mark.parametrize('damage',['campaign','node','final','policy','tool','future','foreign','missing'])
+def test_replay_rejects_damage(fixture,monkeypatch,damage):
+    root,db,_,calls,_=fixture
+    p=config(); report,key=run(fixture,p)
+    if damage=='campaign': (root/'campaign-000/report.json').write_text('{}')
+    elif damage=='node': (root/'lineage-000/report.json').write_text('{}')
+    elif damage=='final': (root/'final/report.json').write_text('{}')
+    elif damage=='policy': p['max_experiments']-=1
+    elif damage=='tool': monkeypatch.setattr(r,'tool_identity',lambda execute:{'other':True})
+    elif damage=='future': (root/'campaign-006').mkdir()
+    elif damage=='foreign': (root/'foreign').mkdir()
+    else:
+        import shutil
+        shutil.rmtree(root/'campaign-001')
+    before=list(calls)
+    with pytest.raises(ValueError): run(fixture,p,resume=True)
+    assert calls==before
+
+
+@pytest.mark.parametrize('damage',['schema','budget','root_phase','duplicate_root','empty','id','duplicate','mismatch'])
+def test_invalid_config(fixture,damage):
+    p=config(); root,db,*_=fixture
+    if damage=='schema': p['schema']='bad'
+    elif damage=='budget': p['max_attempt_trials']=1
+    elif damage=='root_phase': p['root_plan']['jobs'][0]['params']['seeds']=[101]
+    elif damage=='duplicate_root':
+        j=copy.deepcopy(p['root_plan']['jobs'][0]); j['id']='other'; p['root_plan']['jobs'].append(j)
+        p['root_plan']['limits']['max_trials']=2
+    elif damage=='empty': p['workloads']=[]
+    elif damage=='id': p['workloads'][0]['id']='../bad'
+    elif damage=='duplicate':
+        w=copy.deepcopy(p['workloads'][0]); w['id']='other'; p['workloads'].append(w)
+    else: p['workloads'][0]['evolution']['expression']='a+b'
+    with pytest.raises(ValueError): run(fixture,p)
+    assert not root.exists() and not db.exists()
+
+
+def test_paths_and_modes(fixture):
+    root,db,*_=fixture
+    p=config()
+    with pytest.raises(ValueError): lab.run(p,root,root/'db')
+    with pytest.raises(ValueError): run(fixture,resume=True)
+    with pytest.raises(ValueError): run(fixture,resume=1)
+    with pytest.raises(ValueError): run(fixture,verify_only=True)
+    with pytest.raises(ValueError): run(fixture,max_steps=-1)
+    run(fixture,max_steps=0)
+    with pytest.raises(FileExistsError): run(fixture)
+    with pytest.raises(ValueError): run(fixture,resume=True,verify_only=True,max_steps=1)
+    with pytest.raises(ValueError,match='writer'):
+        with r.lock(root.with_name('.'+root.name+'.laboratory.lock')):
+            run(fixture,resume=True)
+
+
+@pytest.mark.parametrize('kind',['partition','evolution'])
+def test_expression_campaign_preview_and_adaptive_guard(fixture,tmp_path,kind):
+    p=config()['workloads'][0][kind]
+    plan=lab.single_plan(kind,p)
+    db=fixture[1]
+    report,key=r.run(plan,tmp_path/'preview',db)
+    assert report['status']=='preview' and c.verify(db,key)
+    report,key=r.run(plan,tmp_path/'executed',db,execute=True)
+    assert report['status']=='pass' and c.verify(db,key)
+    assert adaptive.derive(db,key)['status']=='exhausted'
+    with pytest.raises(ValueError,match='own confirmation'):
+        lineage.campaign_evidence(Ledger(db),key)
+    plan['limits']['workers']=2
+    with pytest.raises(ValueError,match='matching timeout'): c.normalize(plan)
+
+
+def test_cli(fixture,tmp_path,capsys):
+    p=config(); root,db,*_=fixture
+    cfg=tmp_path/'config.json'; r.atomic(cfg,p)
+    args=['--config',str(cfg),'--out',str(root),'--ledger',str(db)]
+    assert lab.main(args+['--execute','--max-steps','1'])==0
+    assert json.loads(capsys.readouterr().out)['report']['status']=='paused'
+    assert lab.main(args+['--execute','--resume'])==0
+    key=json.loads(capsys.readouterr().out)['laboratory_id']
+    assert lab.main(args+['--verify'])==0
+    assert json.loads(capsys.readouterr().out)['laboratory_id']==key
+    with pytest.raises(SystemExit): lab.main(args+['--verify','--max-steps','1'])
