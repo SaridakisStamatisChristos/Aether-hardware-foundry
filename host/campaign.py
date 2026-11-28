@@ -112,7 +112,7 @@ def source_manifest():
     return result
 
 
-def perform(job,root,known,limits,execute):
+def perform(job,root,known,limits,execute,*,source_paths=None):
     p=job['params']; kind=job['kind']; out=root/job['id']
     common={'execute':execute,'workers':limits['workers'],'timeout':limits['timeout']}
     if kind=='discovery':
@@ -126,7 +126,8 @@ def perform(job,root,known,limits,execute):
                          max_lut4=p.get('max_lut4',coopt.MAX_LUT4),seeds=p['seeds'],**common)
     else:
         config=known[p['source']]['params'].get('config')
-        r=pcb_handoff.export(root/p['source'],out,p['board'],p['seed'],config=config)
+        source=root/p['source'] if source_paths is None else source_paths[p['source']]
+        r=pcb_handoff.export(source,out,p['board'],p['seed'],config=config)
     artifact=out/('handoff.json' if kind=='handoff' else 'report.json')
     # Read once: qualification and the recorded hash must refer to the same bytes.
     data=artifact.read_bytes()

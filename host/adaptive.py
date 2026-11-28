@@ -106,6 +106,18 @@ def derive(ledger_path,key,*,budget=16,pool=DEFAULT_POOL):
             entry.update(decision='skip',reason='requirements_export_has_no_routing_trials')
             continue
         expected=ident+'/report.json'
+        # Recovery uses immutable, numbered attempt directories. The parent
+        # ledger seal and checkpoint bind the selected attempt to this job.
+        if (root/'checkpoint.json').is_file():
+            from host import recovery
+            journal=recovery.load(root)
+            entry=next(e for e in journal['jobs'] if e['id']==ident)
+            if entry['state']!='pass' or campaign.canonical(entry['result'])!=campaign.canonical(row):
+                raise ValueError('parent recovery result mismatch')
+            number=campaign.integer(entry['attempts'][-1]['number'],1,recovery.MAX_ATTEMPTS)
+            if entry['attempts'][-1]['state']!='completed':
+                raise ValueError('parent recovery attempt incomplete')
+            expected=f'attempts/{ident}/{number}/{ident}/report.json'
         if row.get('report')!=expected or row.get('report_sha256')!=digest(root/expected):
             raise ValueError('parent report identity mismatch')
         r=load_json(root/expected)
