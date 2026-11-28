@@ -63,6 +63,9 @@ def main():
     proposal=adaptive.derive(ledger,key,budget=2,pool=[42,7])
     assert proposal['status']=='planned' and proposal['routing_trials_bound']==2
     assert all(j['params']['seeds']==[7] for j in proposal['plan']['jobs'])
+    oracle=adaptive.derive(ledger,clean_key,budget=2,pool=[42,7])
+    assert proposal['plan']==oracle['plan'] and proposal['decisions']==oracle['decisions']
+    assert all(row['decision']=='schedule' for row in proposal['decisions'])
     print(json.dumps({'recovery_campaign_id':key,'clean_campaign_id':clean_key,
                       'actual_recovery_attempts':3,'logical_trials':2,
                       'completed_job_reused':True,'interrupted_artifacts_preserved':True,

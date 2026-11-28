@@ -35,6 +35,8 @@ def file_digest(path):
 
 def safe_path(path):
     """Reject symlinks in existing components, including dangling ones."""
+    if '..' in Path(path).parts:
+        raise ValueError('parent traversal is not a recovery path')
     path = Path(os.path.abspath(path))
     for part in reversed((path, *path.parents)):
         if part.is_symlink():
@@ -180,7 +182,8 @@ def group_quiet(folder):
         os.killpg(pid, 0)
     except ProcessLookupError:
         return
-    # Includes permission errors: never seal while a prior worker may write.
+    except PermissionError as exc:
+        raise ValueError('cannot confirm previous attempt process group is quiet') from exc
     raise ValueError('previous attempt process group still active')
 
 
@@ -195,6 +198,11 @@ def worker(root, ident, number):
     entry = journal['jobs'][list(by_id).index(ident)]
     if entry['attempts'][-1] != {'number': number, 'state': 'running'}:
         raise ValueError('worker is not authorized by checkpoint')
+    identity=journal['identity']
+    if (digest(c.canonical(plan))!=identity['plan_sha256']
+            or c.canonical(read(root/'sources.json'))!=c.canonical(identity['sources'])
+            or c.source_manifest()!=identity['sources']):
+        raise ValueError('worker plan or source identity mismatch')
     folder = attempt_path(root, job, number)
     atomic(folder/'worker.json', {'pgid': os.getpgrp()})
     sources = {}
@@ -233,6 +241,10 @@ def check_result(folder, job, execute, manifest):
                 or result['report_sha256'] != manifest.get(expected)
                 or not isinstance(result['report_sha256'], str)):
             raise ValueError('invalid attempt result evidence')
+        report_path=folder/expected
+        report=json.loads(report_path.read_bytes())
+        if c.qualification_status(job['kind'],report,report_path.parent,execute)!=status:
+            raise ValueError('attempt qualification status mismatch')
         result = {**result, 'report': folder.relative_to(folder.parents[2]).as_posix()+'/'+expected}
     return {'id': job['id'], 'kind': job['kind'], **result}
 
@@ -241,6 +253,9 @@ def validate(root, journal, identity, jobs, execute, *, sealed=False):
     c.fields(journal, ('identity', 'jobs'))
     if c.canonical(journal['identity']) != c.canonical(identity):
         raise ValueError('recovery identity mismatch')
+    attempt_root = root/'attempts'
+    if attempt_root.is_symlink() or not attempt_root.is_dir():
+        raise ValueError('unsafe attempts root')
     entries = journal['jobs']
     if not isinstance(entries, list) or len(entries) != len(jobs):
         raise ValueError('invalid checkpoint job set')
@@ -324,9 +339,6 @@ def validate(root, journal, identity, jobs, execute, *, sealed=False):
             prior[ident] = state
         elif 'result' in entry or (state=='pending' and attempts):
             raise ValueError('nonterminal job contains result')
-    attempt_root = root/'attempts'
-    if attempt_root.is_symlink() or not attempt_root.is_dir():
-        raise ValueError('unsafe attempts root')
     actual = {p.name for p in attempt_root.iterdir()}
     # A crash can happen after the running checkpoint but before mkdir.
     missing = {running[0]['id']} if running else set()
@@ -345,6 +357,8 @@ def sealed_journal(root, plan, report, ledger_path):
     info=root.stat()
     dbinfo=Path(ledger_path).stat()
     execute=report['execute']
+    if c.canonical(read(root/'plan.json'))!=c.canonical(plan):
+        raise ValueError('sealed plan snapshot mismatch')
     expected={'schema':SCHEMA,'root':str(root),'device':info.st_dev,'inode':info.st_ino,
               'ledger':str(ledger_path),'ledger_device':dbinfo.st_dev,'ledger_inode':dbinfo.st_ino,
               'execute':execute,'plan_sha256':digest(c.canonical(plan)),
@@ -368,6 +382,13 @@ def sealed_journal(root, plan, report, ledger_path):
             or c.canonical(report.get('jobs'))!=c.canonical(rows)
             or c.canonical(read(root/'progress.json'))!=c.canonical(rows)
             or report.get('status')!=status
+            or report.get('schema')!=c.SCHEMA
+            or report.get('sources_unchanged') is not True
+            or type(report.get('routing_trials_bound')) is not int
+            or report.get('routing_trials_bound')!=total
+            or c.canonical(report.get('limits'))!=c.canonical(plan['limits'])
+            or report.get('manufacturing_authorized') is not False
+            or report.get('physical_validation')!='not_run'
             or report.get('plan_sha256')!=file_digest(root/'plan.json')
             or report.get('source_manifest_sha256')!=file_digest(root/'sources.json')):
         raise ValueError('sealed recovery report mismatch')
@@ -385,17 +406,20 @@ def put_final(path, value):
 def run(plan, out, ledger_path, *, execute=False, resume=False):
     if type(execute) is not bool or type(resume) is not bool:
         raise ValueError('invalid recovery mode')
+    if os.name!='posix':
+        raise ValueError('durable campaign recovery requires POSIX flock/fsync')
     plan = json.loads(c.canonical(plan))
     jobs,total = c.normalize(plan)
     root, ledger_path = safe_path(out), safe_path(ledger_path)
-    if ledger_path.is_relative_to(root) or root.is_relative_to(ledger_path):
+    lock_path = root.with_name('.'+root.name+'.recovery.lock')
+    if (ledger_path.is_relative_to(root) or root.is_relative_to(ledger_path)
+            or ledger_path.is_relative_to(lock_path) or lock_path.is_relative_to(ledger_path)):
         raise ValueError('ledger overlaps campaign')
     if ledger_path.exists():
         regular(ledger_path)
     if resume and not ledger_path.is_file():
         raise ValueError('missing recovery ledger')
     ledger = Ledger(ledger_path)
-    lock_path = root.with_name('.'+root.name+'.recovery.lock')
     for row in ledger.list():
         other = Path(row['folder'])
         if other != root and (root.is_relative_to(other) or other.is_relative_to(root)
@@ -496,6 +520,10 @@ def run(plan, out, ledger_path, *, execute=False, resume=False):
         validate(root,journal,identity,jobs,execute)
         if c.source_manifest()!=sources or c.canonical(tool_identity(execute))!=c.canonical(identity['toolchain']):
             raise ValueError('source or toolchain changed during campaign')
+        if (c.canonical(read(root/'plan.json'))!=c.canonical(plan)
+                or c.canonical(read(root/'sources.json'))!=c.canonical(sources)
+                or c.canonical(load(root))!=c.canonical(journal)):
+            raise ValueError('final campaign snapshot changed')
         ordered=list(results.values())
         complete=all(r['status']=='pass' for r in ordered)
         preview_ok=all(r['status'] in ('preview','deferred') for r in ordered)
@@ -511,8 +539,9 @@ def run(plan, out, ledger_path, *, execute=False, resume=False):
                             'checkpoint_sha256':file_digest(root/'checkpoint.json')}}
         put_final(root/'progress.json',ordered)
         put_final(root/'report.json',report)
+        sealed_journal(root,plan,report,ledger_path)
         key=ledger.record('campaign',root)
-        if not ledger.verify(key):
+        if not c.verify(ledger_path,key):
             raise RuntimeError('campaign seal verification failed')
         return report,key
 

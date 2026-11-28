@@ -41,3 +41,8 @@ binds resolved launcher bytes, available libexec binaries, paths, Python and sel
 not every transitive shared library or device database; CI uses the existing
 SHA-256-pinned OSS CAD Suite archive. A new source or tool version requires a
 fresh campaign. No physical device is programmed, powered or manufactured.
+
+The campaign verification CLI also validates the full recovery journal and
+artifact directory inventory. Qualification status is re-derived from verified
+report bytes before reuse or sealing. Recovered and uninterrupted campaigns
+must produce identical adaptive decision explanations for identical evidence.

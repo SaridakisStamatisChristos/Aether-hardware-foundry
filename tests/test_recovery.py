@@ -273,8 +273,10 @@ def test_sealed_empty_directory_tamper(lab):
     root,ledger,_,_=lab
     _,key=launch(lab)
     (root/'attempts/dot/1/untracked-empty').mkdir()
-    # Legacy ledger hashes regular files; recovery additionally binds directories.
-    assert c.verify(ledger,key)
+    # The low-level ledger hashes files; the campaign verifier must additionally
+    # enforce the recovery directory inventory.
+    assert Ledger(ledger).verify(key)
+    assert not c.verify(ledger,key)
     with pytest.raises(ValueError,match='manifest mismatch'): launch(lab,resume=True)
 
 
@@ -342,3 +344,259 @@ def test_inherited_lock_survives_controller(tmp_path):
         except subprocess.TimeoutExpired:
             child.kill(); child.wait()
     with r.lock(lock_path): pass
+
+
+@pytest.mark.parametrize('bad', [
+    'job_set','unknown_state','attemptless_pass','attempt_phase','running_manifest',
+    'running_mismatch','completed_reason','completed_nonterminal','blocked_without_dep',
+    'blocked_with_attempt','nonterminal_result','attempt_dir_extra','attempt_root_extra',
+    'attempt_root_file','attempt_parent_file','running_folder_file','symlink_dir'])
+def test_structural_journal_faults(lab,monkeypatch,bad):
+    cut_after_dot(lab,monkeypatch)
+    root,ledger,calls,_=lab
+    j=r.load(root)
+    dot,portable,pcb,joint=j['jobs']
+    if bad=='job_set': j['jobs'].pop()
+    elif bad=='unknown_state': dot['state']='unknown'
+    elif bad=='attemptless_pass': dot['attempts']=[]
+    elif bad=='attempt_phase': dot['attempts'][0]['state']='unknown'
+    elif bad=='running_manifest': portable['attempts'][0]['manifest']={}
+    elif bad=='running_mismatch':
+        portable['state']='pending'
+    elif bad=='completed_reason': dot['attempts'][0]['reason']='fake'
+    elif bad=='completed_nonterminal': dot['state']='pending'
+    elif bad=='blocked_without_dep':
+        dot.update(state='blocked',attempts=[])
+    elif bad=='blocked_with_attempt':
+        # The first job genuinely failed, so portable must not have run.
+        dot['state']='fail'
+        result_path=root/'attempts/dot/1/dot/report.json'
+        report=json.loads(result_path.read_text()); report['comparison_ready']=False
+        c.write_json(result_path,report)
+        raw=r.read(root/'attempts/dot/1/result.json')
+        raw.update(status='fail',report_sha256=r.file_digest(result_path))
+        r.atomic(root/'attempts/dot/1/result.json',raw)
+        dot['attempts'][0]['manifest']=r.inventory(root/'attempts/dot/1')
+        dot['result'].update(status='fail',report_sha256=raw['report_sha256'])
+    elif bad=='nonterminal_result': portable['result']={'status':'pass'}
+    elif bad=='attempt_dir_extra': (root/'attempts/dot/2').mkdir(); (root/'attempts/dot/3').mkdir()
+    elif bad=='attempt_root_extra': (root/'attempts/unknown').mkdir()
+    elif bad=='attempt_root_file':
+        (root/'attempts').rename(root/'old-attempts')
+        (root/'attempts').write_text('not a directory')
+    elif bad=='attempt_parent_file':
+        (root/'attempts/portable/1').rmdir()
+        (root/'attempts/portable').rmdir()
+        (root/'attempts/portable').write_text('not a directory')
+    elif bad=='running_folder_file':
+        (root/'attempts/portable/1').rmdir()
+        (root/'attempts/portable/1').write_text('not a directory')
+    elif bad=='symlink_dir': (root/'attempts/dot/1/linked').symlink_to(root/'attempts/portable',target_is_directory=True)
+    r.save(root,j)
+    with pytest.raises((ValueError,OSError,KeyError)): launch(lab,resume=True)
+    assert calls==['dot'] and not Ledger(ledger).list()
+
+
+def test_interrupted_reason_and_phase(lab,monkeypatch):
+    root,ledger,calls,_=lab
+    def cut(*args): raise Cut()
+    monkeypatch.setattr(r,'execute_attempt',cut)
+    with pytest.raises(Cut): launch(lab)
+    with pytest.raises(Cut): launch(lab,resume=True)
+    j=r.load(root)
+    j['jobs'][0]['attempts'][0]['reason']='unexpected'
+    r.save(root,j)
+    with pytest.raises(ValueError,match='interruption reason'): launch(lab,resume=True)
+    assert not calls and not Ledger(ledger).list()
+
+
+def test_cut_before_attempt_mkdir(lab,monkeypatch):
+    root,ledger,calls,_=lab
+    original=r.save
+    def cut(root,journal):
+        original(root,journal)
+        if journal['jobs'][0]['state']=='running': raise Cut()
+    monkeypatch.setattr(r,'save',cut)
+    with pytest.raises(Cut): launch(lab)
+    assert not (root/'attempts/dot').exists()
+    monkeypatch.setattr(r,'save',original)
+    report,key=launch(lab,resume=True)
+    assert c.verify(ledger,key) and report['status']=='pass'
+    assert calls==['dot','portable','pcb','joint']
+    attempts=r.load(root)['jobs'][0]['attempts']
+    assert attempts[0]['manifest']=={} and attempts[0]['state']=='interrupted'
+
+
+def test_stale_temp_cleanup(lab,monkeypatch):
+    cut_after_dot(lab,monkeypatch)
+    root,ledger,_,_=lab
+    (root/'checkpoint.json.tmp').write_text('incomplete')
+    report,key=launch(lab,resume=True)
+    assert report['status']=='pass' and c.verify(ledger,key)
+    assert not (root/'checkpoint.json.tmp').exists()
+
+
+@pytest.mark.parametrize('damage',['source','tool','plan_file','source_file','checkpoint_file'])
+def test_drift_before_seal(lab,monkeypatch,damage):
+    root,ledger,calls,original=lab
+    def execute(root,job,number,fd):
+        original(root,job,number,fd)
+        if job['id']=='joint':
+            if damage=='source': monkeypatch.setattr(c,'source_manifest',lambda:{'changed':'hash'})
+            elif damage=='tool': monkeypatch.setattr(r,'tool_identity',lambda execute:{'changed':True})
+            elif damage=='plan_file':
+                p=plan(); p['limits']['timeout']+=1; r.atomic(root/'plan.json',p)
+            elif damage=='source_file': r.atomic(root/'sources.json',{})
+    original_save=r.save
+    def save(root,journal):
+        original_save(root,journal)
+        if damage=='checkpoint_file' and journal['jobs'][-1]['state']=='pass':
+            r.atomic(root/'checkpoint.json',{'body':{},'sha256':r.digest(c.canonical({}))})
+    monkeypatch.setattr(r,'execute_attempt',execute)
+    monkeypatch.setattr(r,'save',save)
+    with pytest.raises(ValueError,match='changed'): launch(lab)
+    assert calls==['dot','portable','pcb','joint']
+    assert not Ledger(ledger).list() and not (root/'report.json').exists()
+
+
+@pytest.mark.parametrize('name',['report.json','progress.json'])
+def test_existing_final_mismatch(lab,monkeypatch,name):
+    root,ledger,calls,_=lab
+    original=Ledger.record
+    def cut(*args): raise Cut()
+    monkeypatch.setattr(Ledger,'record',cut)
+    with pytest.raises(Cut): launch(lab)
+    r.atomic(root/name,{'status':'forged'})
+    monkeypatch.setattr(Ledger,'record',original)
+    with pytest.raises(ValueError,match='existing final evidence differs'): launch(lab,resume=True)
+    assert calls==['dot','portable','pcb','joint'] and not Ledger(ledger).list()
+
+
+@pytest.mark.parametrize('field,value',[
+    ('execute',1),('status','fail'),('schema','invalid'),('sources_unchanged',False),
+    ('routing_trials_bound',True),('routing_trials_bound',99),('limits',{}),
+    ('manufacturing_authorized',True),('physical_validation','pass'),
+    ('plan_sha256','bad'),('source_manifest_sha256','bad'),('jobs',[]),('recovery',{})])
+def test_sealed_report_contract(lab,field,value):
+    root,ledger,_,_=lab
+    report,_=launch(lab)
+    with pytest.raises(ValueError):
+        r.sealed_journal(root,plan(),{**report,field:value},ledger)
+
+
+def test_sealed_plan_mismatch_and_extra_root(lab):
+    root,ledger,_,_=lab
+    report,key=launch(lab)
+    p=plan(); p['limits']['timeout']+=1
+    with pytest.raises(ValueError,match='snapshot mismatch'):
+        r.sealed_journal(root,p,report,ledger)
+    (root/'foreign-empty').mkdir()
+    assert Ledger(ledger).verify(key) and not c.verify(ledger,key)
+    with pytest.raises(ValueError,match='unexpected sealed'):
+        launch(lab,resume=True)
+
+
+@pytest.mark.parametrize('damage',['status_flip','error_type','error_text'])
+def test_worker_result_semantics(lab,monkeypatch,damage):
+    root,ledger,calls,original=lab
+    def execute(root,job,number,fd):
+        original(root,job,number,fd)
+        path=r.attempt_path(root,job,number)/'result.json'
+        row=r.read(path)
+        if damage=='status_flip': row['status']='fail'
+        elif damage=='error_type': row={'status':'error','error_type':42,'error':'x'}
+        else: row={'status':'error','error_type':'OSError','error':False}
+        r.atomic(path,row)
+    monkeypatch.setattr(r,'execute_attempt',execute)
+    with pytest.raises(ValueError,match='qualification status mismatch|invalid error evidence'): launch(lab)
+    assert calls==['dot'] and not Ledger(ledger).list()
+
+
+def test_worker_rechecks_plan_before_dispatch(lab,monkeypatch):
+    root,ledger,calls,_=lab
+    cut_after_dot(lab,monkeypatch)
+    p=plan(); p['limits']['timeout']+=1; r.atomic(root/'plan.json',p)
+    with pytest.raises(ValueError,match='worker plan or source'):
+        r.worker(str(root),'portable',1)
+    assert calls==['dot']
+
+
+def test_tool_libexec_fingerprint(tmp_path,monkeypatch):
+    bin_dir=tmp_path/'bin'; bin_dir.mkdir()
+    lib=tmp_path/'libexec'; lib.mkdir()
+    for name in r.TOOLS:
+        p=bin_dir/name; p.write_text(name); p.chmod(0o700)
+    binary=lib/r.TOOLS[0]; binary.write_text('v1')
+    monkeypatch.setenv('PATH',str(bin_dir))
+    before=r.tool_identity(True)
+    assert before['tools'][r.TOOLS[0]]['libexec'][0]==str(binary)
+    binary.write_text('v2')
+    assert r.tool_identity(True)!=before
+
+
+def test_path_and_lock_collisions(lab,tmp_path):
+    root,ledger,_,_=lab
+    lock_path=root.with_name('.'+root.name+'.recovery.lock')
+    with pytest.raises(ValueError,match='overlaps'): r.run(plan(),root,lock_path)
+    assert not lock_path.exists()
+    file=tmp_path/'file'; file.write_text('x')
+    with pytest.raises(ValueError,match='non-directory'): r.safe_path(file/'child')
+    with pytest.raises(ValueError,match='traversal'): r.safe_path(root/'..'/'child')
+    with pytest.raises(ValueError,match='nonregular'): r.run(plan(),root,file.parent)
+    os.link(file,lock_path)
+    with pytest.raises(ValueError,match='linked'):
+        with r.lock(lock_path): pass
+    assert file.read_text()=='x'
+
+
+def test_worker_group_permission_denial(tmp_path,monkeypatch):
+    r.atomic(tmp_path/'worker.json',{'pgid':123})
+    def deny(*args): raise PermissionError()
+    monkeypatch.setattr(r.os,'killpg',deny)
+    with pytest.raises(ValueError,match='cannot confirm'): r.group_quiet(tmp_path)
+
+
+def test_adaptive_recovered_decisions_match_clean(lab,monkeypatch,tmp_path):
+    from host import adaptive, board, portable
+    root,ledger,_,_=lab
+    p=plan()
+    p['jobs']=[p['jobs'][1]]
+    p['jobs'][0]['depends_on']=[]
+    def qualify(target,out,**kw):
+        report={'schema':1,'target':target,'seeds':kw['seeds'],
+                'all_requested_qualified':True,
+                'boards':[{'board':bid,'device':board.board_parameters(bid)[1],
+                           'family':board.board_parameters(bid)[2],
+                           'clock_mhz':board.board_parameters(bid)[3],
+                           'qualified':True,'measurement':{'min_fmax_mhz':board.board_parameters(bid)[3]*1.5}}
+                          for bid in kw['boards']]}
+        out.mkdir(); c.write_json(out/'report.json',report)
+        return report
+    monkeypatch.setattr(portable,'qualify',qualify)
+    report,key=launch(lab,p=p)
+    clean,clean_key=c.run(p,tmp_path/'clean',ledger,execute=True)
+    assert report['status']==clean['status']=='pass'
+    follow=adaptive.derive(ledger,key,budget=2,pool=[42,7])
+    oracle=adaptive.derive(ledger,clean_key,budget=2,pool=[42,7])
+    assert follow['plan']==oracle['plan']
+    assert follow['decisions']==oracle['decisions']
+    assert follow['decisions'][0]['decision']=='schedule'
+    assert follow['decisions'][0]['followup_job']=='follow-01'
+    exhausted=adaptive.derive(ledger,key,budget=1,pool=[7])
+    assert exhausted['decisions'][0]['reason']=='insufficient_remaining_budget'
+    out=tmp_path/'proposal'
+    adaptive.generate(ledger,key,out,budget=2,pool=[42,7])
+    assert adaptive.check(ledger,out)
+    (root/'attempts/portable/1/extra-empty').mkdir()
+    with pytest.raises(ValueError,match='integrity'): adaptive.derive(ledger,key)
+
+
+def test_failed_preview_and_cli(lab,monkeypatch,tmp_path,capsys):
+    root,ledger,_,_=lab
+    mock_engines(monkeypatch,fail='error')
+    report,key=launch(lab,execute=False)
+    assert report['status']=='fail' and report['jobs'][0]['status']=='error'
+    assert c.verify(ledger,key)
+    p=tmp_path/'plan.json'; r.atomic(p,plan())
+    assert r.main(['--plan',str(p),'--out',str(root),'--ledger',str(ledger),'--resume'])==1
+    assert json.loads(capsys.readouterr().out)['campaign_id']==key
