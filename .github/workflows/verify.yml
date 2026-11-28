@@ -11,6 +11,11 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y iverilog yosys xvfb xauth python3-tk
       - run: python -m pip install pytest coverage
       - run: make coverage
+      - name: Acceptance protocol loopback (not physical hardware)
+        run: |
+          mkdir -p build
+          python -m host.acceptance --out build/acceptance-loopback.json
+          python -c 'import json; r=json.load(open("build/acceptance-loopback.json")); assert r["status"]=="pass" and r["completed"]==r["planned"]==4565 and r["physical_validation"]=="not_run" and r["expected_sha256"]==r["observed_prefix_sha256"]'
       - run: make rtl synth generated foundry explore benchmark deploy evolution demo
       - run: python -m tests.rtl_mutations
       - run: xvfb-run -a /usr/bin/python3 -m tests.gui_smoke
@@ -27,4 +32,4 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install pytest
-      - run: python -m pytest -q tests/test_repair.py tests/test_deploy.py
+      - run: python -m pytest -q tests/test_repair.py tests/test_deploy.py tests/test_acceptance.py

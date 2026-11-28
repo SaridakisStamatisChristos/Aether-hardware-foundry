@@ -1,4 +1,21 @@
-# Aether Hardware Foundry 1.1 — pipelined CPU default
+# Aether Hardware Foundry 1.2 — hardware acceptance
+
+New repeatable AHL-16 acceptance runner (model loopback by default). It checks
+every framed response against the reference model, deliberately exercises error
+statuses, records a reproducible transcript digest and measures host round-trip
+latency. See [hardware acceptance](docs/HARDWARE_ACCEPTANCE.md). Actual physical
+board acceptance remains pending.
+
+```sh
+python -m host.acceptance --out acceptance-loopback.json
+# After independently confirming the exact board and loading the qualified CPU:
+python -m host.acceptance --port COM5 --allow-overwrite --out acceptance-board.json
+```
+
+The latter deliberately replaces all 64 program words and CPU state. Use an
+exclusive serial connection and never retry an ambiguous transaction automatically.
+
+## v1.1 — pipelined CPU default
 
 **Digital FPGA qualification:** the pipelined AHL-16 CPU qualified on all three routing seeds (42, 7, 101). The prior reference and compact CPU remain available under their original explicit target names.
 
