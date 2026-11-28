@@ -19,7 +19,7 @@ def mock_engines(monkeypatch, *, fail=None, mismatch=False):
     def emit(out,r,name):
         out.mkdir()
         c.write_json(out/name,r)
-        return {'wrong':True} if mismatch else r
+        return {'wrong':True} if mismatch is True or mismatch==out.name else r
     def discover(k,out,**kw):
         calls.append('dot')
         if fail=='error': raise OSError('tool error')
@@ -74,11 +74,30 @@ def test_execution_and_integrity(tmp_path,monkeypatch,fail,expected,calls):
     assert not c.verify(ledger,key)
 
 
-def test_return_artifact_mismatch(tmp_path,monkeypatch):
-    mock_engines(monkeypatch,mismatch=True)
+@pytest.mark.parametrize('job',['dot','portable','pcb','joint'])
+def test_return_artifact_mismatch(tmp_path,monkeypatch,job):
+    mock_engines(monkeypatch,mismatch=job)
+    report,key=c.run(plan(),tmp_path/'run',tmp_path/'ledger.db',execute=True)
+    row=next(r for r in report['jobs'] if r['id']==job)
+    assert row['status']=='error'
+    assert row['error_type']=='ValueError'
+    assert 'differs from artifact' in row['error']
+    assert report['status']=='fail'
+    assert c.verify(tmp_path/'ledger.db',key)
+
+
+def test_return_artifact_type_mismatch(tmp_path,monkeypatch):
+    mock_engines(monkeypatch)
+    def discover(k,out,**kw):
+        out.mkdir()
+        c.write_json(out/'report.json',{'comparison_ready':1,'area_choice':'tree_2'})
+        return {'comparison_ready':True,'area_choice':'tree_2'}
+    monkeypatch.setattr(discovery,'discover',discover)
     report,_=c.run(plan(),tmp_path/'run',tmp_path/'ledger.db',execute=True)
     assert report['jobs'][0]['status']=='error'
     assert 'differs from artifact' in report['jobs'][0]['error']
+    assert report['jobs'][1]['status']=='blocked'
+    assert report['status']=='fail'
 
 
 def test_source_change(tmp_path,monkeypatch):

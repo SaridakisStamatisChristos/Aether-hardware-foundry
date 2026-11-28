@@ -119,26 +119,33 @@ def perform(job,root,known,limits,execute):
         k=Kernel(**{**p['kernel'],'coefficients':tuple(p['kernel'].get('coefficients',[]))})
         r=discovery.discover(k,out,count=p.get('count',32),seed=p.get('seed',20261128),
                              seeds=p['seeds'],optimized=p.get('optimized',False),**common)
-        passed=r['comparison_ready'] is True and r['area_choice'] is not None
     elif kind=='portable':
         r=portable.qualify(p['target'],out,config=p.get('config'),boards=p['boards'],seeds=p['seeds'],**common)
-        passed=r['all_requested_qualified'] is True
     elif kind=='coopt':
         r=coopt.optimize(p['training'],p['holdout'],out,limit=p.get('limit',4),
                          max_lut4=p.get('max_lut4',coopt.MAX_LUT4),seeds=p['seeds'],**common)
-        passed=r['comparison_ready'] is True and r['choice'] is not None
     else:
         config=known[p['source']]['params'].get('config')
         r=pcb_handoff.export(root/p['source'],out,p['board'],p['seed'],config=config)
-        passed=(pcb_handoff.verify_package(out)==r and r['manufacturing_authorized'] is False
-                and r['physical_validation']=='not_run')
     artifact=out/('handoff.json' if kind=='handoff' else 'report.json')
-    if json.loads(artifact.read_text(encoding='utf-8'))!=r:
+    # Read once: qualification and the recorded hash must refer to the same bytes.
+    data=artifact.read_bytes()
+    if not isinstance(r,dict) or canonical(json.loads(data))!=canonical(r):
         raise ValueError('returned report differs from artifact')
+    # No qualification field is interpreted before the identity check above.
+    if kind=='discovery':
+        passed=r['comparison_ready'] is True and r['area_choice'] is not None
+    elif kind=='portable':
+        passed=r['all_requested_qualified'] is True
+    elif kind=='coopt':
+        passed=r['comparison_ready'] is True and r['choice'] is not None
+    else:
+        passed=(canonical(pcb_handoff.verify_package(out))==canonical(r)
+                and r['manufacturing_authorized'] is False
+                and r['physical_validation']=='not_run')
     return {'status':('pass' if passed else 'fail') if execute else 'preview',
             'report':artifact.relative_to(root).as_posix(),
-            'report_sha256':hashlib.sha256(artifact.read_bytes()).hexdigest()}
-
+            'report_sha256':hashlib.sha256(data).hexdigest()}
 
 def run(plan,out,ledger_path,*,execute=False):
     if type(execute) is not bool: raise ValueError('invalid execution mode')
