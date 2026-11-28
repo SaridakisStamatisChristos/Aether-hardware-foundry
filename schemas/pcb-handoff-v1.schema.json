@@ -1,0 +1,299 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Aether PCB engineering handoff v1 (requirements only)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "scope",
+    "target",
+    "board",
+    "module",
+    "device",
+    "family",
+    "clock_mhz",
+    "baud",
+    "reset_active_low",
+    "uart_bridge",
+    "signals",
+    "seed",
+    "constraints",
+    "firmware",
+    "common_rtl_sha256",
+    "artifact_sha256",
+    "digital_measurement",
+    "evidence_level",
+    "physical_validation",
+    "pcb_status",
+    "manufacturing_authorized",
+    "blockers",
+    "prohibited"
+  ],
+  "properties": {
+    "schema": {
+      "const": "aether-pcb-handoff/1"
+    },
+    "scope": {
+      "const": "existing_module_carrier_requirements"
+    },
+    "target": {
+      "enum": [
+        "cpu-pipelined",
+        "fir",
+        "multi"
+      ]
+    },
+    "board": {
+      "enum": [
+        "tang_nano_9k_usb",
+        "icebreaker_usb"
+      ]
+    },
+    "module": {
+      "type": "string",
+      "minLength": 1
+    },
+    "device": {
+      "type": "string",
+      "minLength": 1
+    },
+    "family": {
+      "type": "string",
+      "minLength": 1
+    },
+    "clock_mhz": {
+      "enum": [
+        12,
+        27
+      ]
+    },
+    "baud": {
+      "const": 115200
+    },
+    "reset_active_low": {
+      "const": true
+    },
+    "uart_bridge": {
+      "enum": [
+        "BL702 onboard",
+        "FTDI onboard"
+      ]
+    },
+    "signals": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "signal",
+          "fpga_package_pin",
+          "direction_at_fpga",
+          "logic_standard",
+          "existing_board_connection",
+          "external_connection_allowed"
+        ],
+        "properties": {
+          "signal": {
+            "enum": [
+              "clk",
+              "reset_n",
+              "uart_rx_pin",
+              "uart_tx_pin"
+            ]
+          },
+          "fpga_package_pin": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "direction_at_fpga": {
+            "enum": [
+              "input",
+              "output"
+            ]
+          },
+          "logic_standard": {
+            "enum": [
+              "LVCMOS33",
+              "LVCMOS18",
+              "SB_LVCMOS",
+              "SB_LVTTL"
+            ]
+          },
+          "existing_board_connection": {
+            "type": "string",
+            "minLength": 1
+          },
+          "external_connection_allowed": {
+            "const": false
+          }
+        }
+      }
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "constraints": {
+      "enum": [
+        "pins.cst",
+        "pins.pcf"
+      ]
+    },
+    "firmware": {
+      "enum": [
+        "image.fs",
+        "image.bin"
+      ]
+    },
+    "common_rtl_sha256": {
+      "$ref": "#/$defs/hashes"
+    },
+    "artifact_sha256": {
+      "$ref": "#/$defs/hashes"
+    },
+    "digital_measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "native_resources",
+        "fmax_mhz"
+      ],
+      "properties": {
+        "fmax_mhz": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "native_resources": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "used",
+              "available"
+            ],
+            "properties": {
+              "used": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "available": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "evidence_level": {
+      "const": "digital_artifact_consistency_only"
+    },
+    "physical_validation": {
+      "const": "not_run"
+    },
+    "pcb_status": {
+      "const": "requirements_only"
+    },
+    "manufacturing_authorized": {
+      "const": false
+    },
+    "blockers": {
+      "const": [
+        "exact_module_revision_and_mechanical_drawing",
+        "verified_connector_pinout_and_footprint",
+        "power_input_and_current_budget",
+        "external_interface_voltage_and_direction_review",
+        "independent_schematic_erc_and_pcb_drc",
+        "physical_board_acceptance",
+        "human_manufacturing_approval"
+      ]
+    },
+    "prohibited": {
+      "const": [
+        "direct_external_drive_of_onboard_uart",
+        "treat_fpga_package_pins_as_module_header_pins",
+        "infer_supply_voltage_from_io_standard",
+        "automatic_programming_or_manufacture"
+      ]
+    }
+  },
+  "$defs": {
+    "hashes": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9._-]+$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "board": {
+            "const": "tang_nano_9k_usb"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "module": {
+            "const": "Sipeed Tang Nano 9K"
+          },
+          "device": {
+            "const": "GW1NR-LV9QN88PC6/I5"
+          },
+          "family": {
+            "const": "GW1N-9C"
+          },
+          "clock_mhz": {
+            "const": 27
+          },
+          "uart_bridge": {
+            "const": "BL702 onboard"
+          },
+          "constraints": {
+            "const": "pins.cst"
+          },
+          "firmware": {
+            "const": "image.fs"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "module": {
+            "const": "iCEBreaker iCE40UP5K SG48"
+          },
+          "device": {
+            "const": "iCE40UP5K-SG48"
+          },
+          "family": {
+            "const": "iCE40UP"
+          },
+          "clock_mhz": {
+            "const": 12
+          },
+          "uart_bridge": {
+            "const": "FTDI onboard"
+          },
+          "constraints": {
+            "const": "pins.pcf"
+          },
+          "firmware": {
+            "const": "image.bin"
+          }
+        }
+      }
+    }
+  ]
+}

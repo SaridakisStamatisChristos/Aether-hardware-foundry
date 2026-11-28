@@ -33,6 +33,13 @@ jobs:
           nextpnr-ice40 --version
           command -v icepack
           /usr/bin/python3 -m host.portable --target ${{ matrix.target }} --boards tang_nano_9k_usb icebreaker_usb --seeds 42 7 101 --workers 2 --timeout 600 --out build/portable-${{ matrix.target }} --execute
+      - name: Export and independently recheck PCB handoff packages
+        shell: bash
+        run: |
+          for board in tang_nano_9k_usb icebreaker_usb; do
+            /usr/bin/python3 -m host.pcb_handoff --run build/portable-${{ matrix.target }} --board "$board" --seed 42 --out "build/portable-${{ matrix.target }}/handoff-$board"
+            /usr/bin/python3 -m host.pcb_handoff --check "build/portable-${{ matrix.target }}/handoff-$board"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

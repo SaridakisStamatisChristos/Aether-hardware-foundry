@@ -1,4 +1,16 @@
-# Aether Hardware Foundry 1.8 — multi-FPGA target support
+# Aether Hardware Foundry 1.9 — PCB engineering handoff
+
+Export verified digital FPGA artifacts into a versioned, machine-readable module-carrier requirements package. The exporter revalidates the portable qualification run, binds the selected firmware and pin constraints, and explicitly blocks manufacturing. See [PCB handoff](docs/PCB_HANDOFF.md).
+
+```sh
+python -m host.portable --target fir --out build/portable-fir --execute
+python -m host.pcb_handoff --run build/portable-fir --board tang_nano_9k_usb --seed 42 --out build/pcb-handoff
+python -m host.pcb_handoff --check build/pcb-handoff
+```
+
+This is the Hardware Foundry side of the interchange contract, not a native KiCad PCB generator. Physical testing and PCB engineering remain separate requirements.
+
+## v1.8 — multi-FPGA target support
 
 The portability runner qualifies the same computational RTL on the Tang Nano 9K (Gowin) and iCEBreaker iCE40UP5K (Lattice). Board-specific wrappers, oscillator frequencies, constraints, tools and native resource units are kept separate. See [multi-FPGA qualification](docs/MULTI_FPGA.md).
 
@@ -8,7 +20,7 @@ python -m host.portable --target multi --out build/portable-routed --execute
 python -m host.board --board icebreaker_usb --target fir --out build/ice-fir --execute
 ```
 
-The existing Tang Nano CLI defaults remain unchanged. Actual second-family qualification is pending the new CI workflow; neither board has been physically tested.
+The existing Tang Nano CLI defaults remain unchanged. Both families passed all 18 routing trials in run 46167690681; neither board has been physically tested.
 
 ## v1.7 — joint algorithm–hardware optimization
 
