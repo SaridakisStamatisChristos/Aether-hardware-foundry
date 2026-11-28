@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [cpu, fir]
+        target: [cpu-pipelined, fir]
     steps:
       - uses: actions/checkout@v4
       - name: Fetch pinned FPGA toolchain
@@ -26,7 +26,13 @@ jobs:
           source "$RUNNER_TEMP/oss-cad-suite/environment"
           yosys -V
           nextpnr-himbaechel --version
-          /usr/bin/python3 -m host.board --target ${{ matrix.target }} --out build/tang9k-${{ matrix.target }} --execute --timeout 600
+          if [ "${{ matrix.target }}" = "cpu-pipelined" ]; then
+            # Exercise the actual default CLI path, not merely an explicit override.
+            /usr/bin/python3 -m host.board --out build/tang9k-cpu-pipelined --execute --timeout 600
+            /usr/bin/python3 -c 'import json; r=json.load(open("build/tang9k-cpu-pipelined/report.json")); assert r["target"]=="cpu-pipelined" and r["qualified"]'
+          else
+            /usr/bin/python3 -m host.board --target fir --out build/tang9k-fir --execute --timeout 600
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
