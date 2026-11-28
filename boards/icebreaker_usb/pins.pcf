@@ -1,0 +1,6 @@
+# iCEBreaker v1.0b standard FTDI UART wiring, iCE40UP5K SG48.
+# Board oscillator: 12 MHz; user button active-low.
+set_io clk 35
+set_io reset_n 10
+set_io uart_rx_pin 6
+set_io uart_tx_pin 9

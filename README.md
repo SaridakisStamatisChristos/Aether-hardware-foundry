@@ -1,4 +1,16 @@
-# Aether Hardware Foundry 1.7 — joint algorithm–hardware optimization
+# Aether Hardware Foundry 1.8 — multi-FPGA target support
+
+The portability runner qualifies the same computational RTL on the Tang Nano 9K (Gowin) and iCEBreaker iCE40UP5K (Lattice). Board-specific wrappers, oscillator frequencies, constraints, tools and native resource units are kept separate. See [multi-FPGA qualification](docs/MULTI_FPGA.md).
+
+```sh
+python -m host.portable --target cpu-pipelined --out build/portable-preview
+python -m host.portable --target multi --out build/portable-routed --execute
+python -m host.board --board icebreaker_usb --target fir --out build/ice-fir --execute
+```
+
+The existing Tang Nano CLI defaults remain unchanged. Actual second-family qualification is pending the new CI workflow; neither board has been physically tested.
+
+## v1.7 — joint algorithm–hardware optimization
 
 The new co-optimization runner compares a freshly built reference CPU with bounded, training-selected fused-instruction variants, retaining distinct held-out programs for validation and reporting. Selection uses instruction count, routed resources and timing, with an explicit LUT4 budget. See [joint optimization](docs/COOPTIMIZATION.md).
 
