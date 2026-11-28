@@ -102,7 +102,26 @@ def mutate(c,site,recipe):
     return optimize(Circuit(c.width,c.inputs,tuple(nodes),mapping[c.output]))
 
 
-def search(expression,width,*,seed=42,generations=8,population=8,budget=128,samples=128):
+def extended_recipes(c):
+    """Additional typed modular identities; opt-in to preserve legacy search."""
+    yield from recipes(c)
+    for i,n in enumerate(c.nodes):
+        if n.op=='+':
+            a,b=n.args
+            if c.width==1:
+                yield i,'carry_split',('^',a,b)
+            else:
+                yield i,'carry_split',('+',('^',a,b),('<<',('&',a,b),1))
+        elif n.op=='^':
+            a,b=n.args
+            yield i,'xor_boolean',('&',('|',a,b),('~',('&',a,b)))
+        elif n.op=='-':
+            a,b=n.args
+            yield i,'twos_complement',('+',('+',a,('~',b)),('const',1))
+
+
+def search(expression,width,*,seed=42,generations=8,population=8,budget=128,samples=128,extended=False):
+    if type(extended) is not bool: raise ValueError('invalid extended search flag')
     for v,limit in ((generations,32),(population,32),(budget,512),(samples,2048)):
         if type(v) is not int or not 1<=v<=limit: raise ValueError('invalid search budget')
     if type(seed) is not int: raise ValueError('seed must be integer')
@@ -121,7 +140,7 @@ def search(expression,width,*,seed=42,generations=8,population=8,budget=128,samp
         parents=list(pop); rng.shuffle(parents)
         before=len(entries)
         for p in parents:
-            c=entries[p][0]; moves=list(recipes(c)); rng.shuffle(moves)
+            c=entries[p][0]; moves=list(extended_recipes(c) if extended else recipes(c)); rng.shuffle(moves)
             for site,rule,recipe in moves:
                 if attempts>=budget: break
                 attempts+=1
@@ -140,6 +159,7 @@ def search(expression,width,*,seed=42,generations=8,population=8,budget=128,samp
     report={'schema':1,'expression':expression,'width':width,'seed':seed,'settings':{'generations':generations,'population':population,'budget':budget,'samples':samples},
             'baseline_sha256':signature(base),'baseline_cost':list(cost(base)),'initial_cost':list(cost(initial)),'attempts':attempts,'rejected':rejected,'candidates':rows,
             'pareto':[r['id'] for r in pareto],'structural_choice':pareto[0]['id'],'basis':'structural proxy, not FPGA area/timing'}
+    if extended: report['settings']['extended']=True
     return base,entries,report
 
 
