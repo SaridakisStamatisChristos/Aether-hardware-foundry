@@ -18,6 +18,10 @@ jobs:
             args: --kind fir --width 8 --length 3 --fraction 3 --coefficients 0 -7 8
           - workload: dot
             args: --kind dot --width 4 --length 2 --fraction 1
+          - workload: sparse-fir
+            args: --kind fir --width 5 --length 5 --fraction 1 --output-width 6 --coefficients 0 -15 1 7 2 --optimized
+          - workload: narrow-dot
+            args: --kind dot --width 4 --length 2 --fraction 1 --output-width 3 --optimized
     steps:
       - uses: actions/checkout@v4
       - name: Fetch pinned FPGA toolchain

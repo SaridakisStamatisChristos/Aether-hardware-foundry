@@ -1,4 +1,12 @@
-# Aether Hardware Foundry 1.3 — automatic accelerator discovery
+# Aether Hardware Foundry 1.4 — exact datapath optimization
+
+The optional `--optimized` discovery bank adds sparse modular trees with source-order and width-aware grouping, output-observable bit widths, and valid-only internal reset control. New candidates must pass bounded RTL equivalence against the full-width reference tree before device qualification. See [datapath optimization](docs/DATAPATH_OPTIMIZATION.md).
+
+```sh
+python -m host.discovery --kind dot --width 4 --length 2 --fraction 1 --output-width 3 --optimized --out build/narrow-dot
+```
+
+## v1.3 — automatic accelerator discovery
 
 The new discovery runner enumerates all supported folded lane counts, tree and compact-tree implementations for a typed kernel, verifies a common workload and evaluates routed FPGA resources and timing across fixed seeds. See [accelerator discovery](docs/ACCELERATOR_DISCOVERY.md). Preview does not assert device qualification; real qualification requires the pinned tools and `--execute`.
 
