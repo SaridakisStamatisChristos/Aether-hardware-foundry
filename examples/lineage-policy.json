@@ -1,0 +1,14 @@
+{
+  "schema": "aether-lineage-policy/1",
+  "training_seeds": [
+    42,
+    7
+  ],
+  "holdout_seeds": [
+    101
+  ],
+  "min_margin_ppm": 0,
+  "max_round_trials": 8,
+  "max_attempt_trials": 40,
+  "max_generations": 2
+}
