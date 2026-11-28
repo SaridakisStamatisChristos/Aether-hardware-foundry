@@ -80,3 +80,10 @@ The pipelined design used at most 2279 LUT4 and 895 DFF and had a minimum routed
 fmax of 42.951637 MHz. The 27 MHz board clock is unchanged. The default promotion
 changes CLI selection and qualification, not the underlying tested HDL sources.
 The new direct RTL oracle gate and default CLI regression require fresh CI.
+
+## Automated serial acceptance (v1.2)
+
+See [hardware acceptance](HARDWARE_ACCEPTANCE.md) for the deterministic protocol
+workload, opt-in program-memory overwrite, report interpretation and physical
+bring-up prerequisites. It does not flash, attest the bitstream or perform
+electrical qualification.
