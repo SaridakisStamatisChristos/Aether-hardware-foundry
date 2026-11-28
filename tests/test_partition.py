@@ -38,11 +38,11 @@ def test_modes_and_costs():
 @pytest.mark.parametrize('expr',['(a*7+b*7)^(c+1)','(a*b)+(a*b*c)','(a+b)*(a+b)',
     '(a>>1)+~b','hw_result*a+hw_result_','a*0+7','a^a'])
 def test_all_cuts_independent_oracle(expr):
-    raw=config(expression=expr,width=2,max_packed_bits=32)
+    raw=config(expression=expr,width=3,max_packed_bits=32)
     plan=p.plan(raw); _,base=p.config(raw)
     for row in plan['alternatives']:
         core,residual,placeholder=p.parts(base,row['cut'])
-        for vals in itertools.product(range(4),repeat=len(base.inputs)):
+        for vals in itertools.product(range(8),repeat=len(base.inputs)):
             v=dict(zip(base.inputs,vals))
             def hardware(packed):
                 return core.evaluate({n:(packed>>(i*core.width))&core.mask for i,n in enumerate(core.inputs)})
