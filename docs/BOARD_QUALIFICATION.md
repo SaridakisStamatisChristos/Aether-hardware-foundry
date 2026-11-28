@@ -52,3 +52,20 @@ artifacts and does not permit timing failures. The previous hardware verificatio
 workflow remains mandatory and unchanged. Twenty-two new Python tests exercise
 the runner and its failure gates using controlled fake tool outputs; only the real
 FPGA workflow can establish device fit and timing.
+
+## CPU utilization repair (CI run 46140927799)
+
+The FIR target completed mapping, routing, timing verification and bitstream
+packing (66.769 MHz reported internal fmax). CPU mapping and nextpnr routing
+returned success, but the report validator rejected DUMMY_CELL, an internal
+Gowin DSP packing placeholder with no independent physical capacity.
+The pinned upstream implementation creates these cells as DSP cluster children:
+https://github.com/YosysHQ/nextpnr/blob/dffbd712/himbaechel/uarch/gowin/pack_dsp.cc
+
+Only the exact DUMMY_CELL entry with zero available capacity is exempt from the
+capacity comparison. Nonnegative integer counts remain mandatory, all actual
+resource capacities and clock constraints remain enforced, and at least one
+positive-capacity physical resource is required. Raw utilization counts are
+retained without modification. Ten regression cases cover the accepted
+placeholder and rejected malformed/over-budget reports. CPU bitstream
+qualification requires a fresh successful CI run.

@@ -81,3 +81,47 @@ def test_stage(tmp_path,monkeypatch,mode):
         return subprocess.CompletedProcess(a,0 if mode=='pass' else 1)
     monkeypatch.setattr(board.subprocess,'run',run)
     assert board.stage(tmp_path,'map',['tool'],1)['status']==('unavailable' if mode=='missing' else mode)
+
+
+def test_gowin_dsp_placeholder_with_zero_capacity(tmp_path, monkeypatch):
+    # Reproduce the nextpnr DSP-packing accounting shape from CPU CI.
+    def run(folder, name, args, timeout):
+        result = fake_run(folder, name, args, timeout)
+        if name == 'route':
+            p = folder/'timing.json'
+            report = json.loads(p.read_text())
+            report['utilization']['DUMMY_CELL'] = {'used': 16, 'available': 0}
+            p.write_text(json.dumps(report))
+        return result
+    monkeypatch.setattr(board, 'stage', run)
+    report = board.build('cpu', tmp_path/'cpu', execute=True)
+    assert report['qualified']
+    assert report['stages']['pack']['status'] == 'pass'
+    assert report['timing']['utilization']['DUMMY_CELL'] == {'used': 16, 'available': 0}
+
+
+@pytest.mark.parametrize('name,row', [
+    ('LUT4', {'used': 11, 'available': 10}),
+    ('MULT18X18', {'used': 1, 'available': 0}),
+    ('UNKNOWN_CELL', {'used': 1, 'available': 0}),
+    ('DUMMY_CELL', {'used': -1, 'available': 0}),
+    ('DUMMY_CELL', {'used': 1, 'available': -1}),
+    ('DUMMY_CELL', {'used': True, 'available': 0}),
+    ('DUMMY_CELL', {'used': 1, 'available': False}),
+    ('DUMMY_CELL', {'used': 3, 'available': 2}),
+])
+def test_placeholder_exception_does_not_weaken_capacity_gate(tmp_path, name, row):
+    p = tmp_path/'timing.json'
+    p.write_text(json.dumps({'fmax': {'clk': {'achieved': 40, 'constraint': 27}},
+                             'utilization': {'LUT': {'used': 4, 'available': 10},
+                                             name: row}}))
+    with pytest.raises(ValueError, match='invalid utilization'):
+        board.timing_metrics(p)
+
+
+def test_placeholder_only_is_not_physical_evidence(tmp_path):
+    p = tmp_path/'timing.json'
+    p.write_text(json.dumps({'fmax': {'clk': {'achieved': 40, 'constraint': 27}},
+                             'utilization': {'DUMMY_CELL': {'used': 16, 'available': 0}}}))
+    with pytest.raises(ValueError, match='missing physical resource'):
+        board.timing_metrics(p)

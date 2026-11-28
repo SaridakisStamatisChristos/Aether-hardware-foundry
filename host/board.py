@@ -29,10 +29,23 @@ def timing_metrics(path):
             raise ValueError(f'invalid clock metrics: {name}')
         if constraint < FREQUENCY - 0.001 or achieved < max(constraint, FREQUENCY):
             raise ValueError(f'clock timing failed: {name}: {achieved} MHz / {constraint} MHz')
+    # Gowin DSP packing inserts DUMMY_CELL cluster placeholders; they occupy
+    # already-reserved DSP sublocations, not an independently available BEL type.
+    # See nextpnr dffbd712, himbaechel/uarch/gowin/pack_dsp.cc.
+    physical_resources = False
     for name, row in usage.items():
         used, available = row['used'], row['available']
-        if type(used) is not int or type(available) is not int or not 0 <= used <= available:
+        if type(used) is not int or type(available) is not int or used < 0 or available < 0:
             raise ValueError(f'invalid utilization: {name}')
+        if name == 'DUMMY_CELL' and available == 0:
+            continue
+        if used > available:
+            raise ValueError(f'invalid utilization: {name}')
+        if name != 'DUMMY_CELL' and available > 0:
+            physical_resources = True
+    if not physical_resources:
+        raise ValueError('missing physical resource utilization evidence')
+    # Preserve the unmodified counts for auditing, including DUMMY_CELL.
     return {'fmax': clocks, 'utilization': usage}
 
 
