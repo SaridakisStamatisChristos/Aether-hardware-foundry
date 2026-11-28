@@ -113,7 +113,8 @@ def vectors(base,seed,exclude=()):
     rng=random.Random(seed)
     bits=base.width*len(base.inputs)
     used=set(exclude)
-    limit=min(24,(1<<bits)-len(used))
+    capacity=(1<<bits)-len(used)
+    limit=min(24,capacity if exclude else max(1,capacity//2))
     packed=[]
     # Distinct inputs, including deterministic edges when not excluded.
     for value in (0,(1<<bits)-1,1):
@@ -155,6 +156,8 @@ def verify_core(base,circ,folder,execute,timeout):
     (folder/'generated_circuit.sv').write_bytes(circ.verilog().encode())
     sat=board.stage(folder,'equivalence',['yosys','-p',
         'read_verilog -sv miter.sv; hierarchy -check -top miter; proc; flatten; opt; sat -verify -prove mismatch 0 -show-inputs'],timeout) if execute else {'status':'not_run'}
+    if (folder/'miter.sv').read_bytes()!=miter or (folder/'generated_circuit.sv').read_bytes()!=circ.verilog().encode():
+        raise ValueError('equivalence input changed')
     return {'stage':sat,'miter_sha256':sha(miter),'core_sha256':sha(circ.verilog().encode())}
 
 
@@ -219,7 +222,7 @@ def dominates(a,b):
 def select(training,baseline):
     # A failed candidate is preserved, but never silently dropped to manufacture
     # a completed comparison. Promotion requires a complete training bank.
-    if not all(row['qualified'] for row in training.values()):
+    if not training or baseline not in training or not all(row['qualified'] for row in training.values()):
         return [],None
     front=sorted(k for k,r in training.items() if not any(dominates(s,r) for s in training.values()))
     better=[k for k in front if dominates(training[k],training[baseline])]
@@ -289,6 +292,10 @@ def build(raw,out,ledger_path,*,execute=False):
     if root.is_relative_to(db) or db.is_relative_to(root):
         raise ValueError('ledger overlaps experiment')
     config(raw)
+    if root.exists():
+        raise FileExistsError(root)
+    if db.exists():
+        recovery.regular(db)
     ledger=Ledger(db)
     for row in ledger.list():
         other=Path(row['folder'])
