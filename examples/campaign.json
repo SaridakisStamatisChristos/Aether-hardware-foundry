@@ -1,0 +1,74 @@
+{
+  "schema": "aether-campaign/1",
+  "limits": {
+    "max_trials": 8,
+    "timeout": 600,
+    "workers": 2
+  },
+  "jobs": [
+    {
+      "id": "dot",
+      "kind": "discovery",
+      "params": {
+        "kernel": {
+          "kind": "dot",
+          "width": 4,
+          "length": 2,
+          "signed": true,
+          "fraction": 1
+        },
+        "seeds": [
+          42
+        ],
+        "count": 32
+      }
+    },
+    {
+      "id": "portable",
+      "kind": "portable",
+      "params": {
+        "target": "fir",
+        "boards": [
+          "tang_nano_9k_usb",
+          "icebreaker_usb"
+        ],
+        "seeds": [
+          42
+        ]
+      }
+    },
+    {
+      "id": "pcb",
+      "kind": "handoff",
+      "depends_on": [
+        "portable"
+      ],
+      "params": {
+        "source": "portable",
+        "board": "icebreaker_usb",
+        "seed": 42
+      }
+    },
+    {
+      "id": "joint",
+      "kind": "coopt",
+      "params": {
+        "training": [
+          "LDI r0,511\nLDI r1,7\nADD r0,r1\nXOR r0,r1\nADD r0,r1\nXOR r0,r1\nHALT",
+          "LDI r3,23\nADD r3,r3\nXOR r3,r3\nHALT",
+          "LDI r2,9\nLDI r4,5\nADD r2,r4\nXOR r2,r4\nSUB r2,r4\nHALT"
+        ],
+        "holdout": [
+          "LDI r0,127\nLDI r1,31\nADD r0,r1\nXOR r0,r1\nADD r0,r1\nXOR r0,r1\nHALT",
+          "LDI r3,255\nADD r3,r3\nXOR r3,r3\nSUB r3,r3\nHALT",
+          "LDI r2,17\nLDI r4,5\nXOR r2,r4\nSUB r2,r4\nHALT",
+          "LDI r0,3\nLDI r1,9\nAND r0,r1\nOR r0,r1\nHALT"
+        ],
+        "limit": 1,
+        "seeds": [
+          42
+        ]
+      }
+    }
+  ]
+}

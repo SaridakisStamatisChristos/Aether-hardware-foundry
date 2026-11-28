@@ -1,0 +1,41 @@
+name: Research campaign
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  campaign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned FPGA toolchain
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o suite.tgz https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-11-25/oss-cad-suite-linux-x64-20261125.tgz
+          echo "71c5f52ce8e5c44cbc0d5a5bb1aed654f36f3a999d4e13f4c68e076946451bbe  suite.tgz" | sha256sum --check
+          tar -xzf suite.tgz
+          rm suite.tgz
+      - name: Execute bounded campaign and verify sealed evidence
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/oss-cad-suite/environment"
+          mkdir -p build
+          /usr/bin/python3 -m host.campaign --plan examples/campaign.json --out build/research --ledger build/research-ledger.db --execute > build/research-result.json
+          cat build/research-result.json
+          key=$(/usr/bin/python3 -c 'import json; r=json.load(open("build/research-result.json")); assert r["report"]["status"]=="pass" and r["report"]["routing_trials_bound"]==8 and len(r["report"]["jobs"])==4; print(r["campaign_id"])')
+          /usr/bin/python3 -m host.campaign --ledger build/research-ledger.db --verify "$key"
+          /usr/bin/python3 -m host.pcb_handoff --check build/research/pcb
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: research-campaign
+          path: |
+            build/research/
+            build/research-ledger.db
+            build/research-result.json
+          if-no-files-found: error

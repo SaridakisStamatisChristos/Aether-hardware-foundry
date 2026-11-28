@@ -1,4 +1,13 @@
-# Aether Hardware Foundry 1.9 — PCB engineering handoff
+# Aether Hardware Foundry 2.0 — research campaign foundation
+
+Run bounded multi-engine hardware experiments from one versioned plan, with dependency gates, digital qualification, PCB handoffs and a sealed experiment ledger. See [research campaigns](docs/RESEARCH_CAMPAIGNS.md). No automatic hardware programming or manufacturing.
+
+```sh
+python -m host.campaign --plan examples/campaign.json --out build/research-preview --ledger build/research-ledger.db
+# With the pinned toolchain, add --execute and use a fresh output directory.
+```
+
+## v1.9 — PCB engineering handoff
 
 Export verified digital FPGA artifacts into a versioned, machine-readable module-carrier requirements package. The exporter revalidates the portable qualification run, binds the selected firmware and pin constraints, and explicitly blocks manufacturing. See [PCB handoff](docs/PCB_HANDOFF.md).
 
