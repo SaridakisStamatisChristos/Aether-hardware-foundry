@@ -542,7 +542,8 @@ def test_path_and_lock_collisions(lab,tmp_path):
     file=tmp_path/'file'; file.write_text('x')
     with pytest.raises(ValueError,match='non-directory'): r.safe_path(file/'child')
     with pytest.raises(ValueError,match='traversal'): r.safe_path(root/'..'/'child')
-    with pytest.raises(ValueError,match='nonregular'): r.run(plan(),root,file.parent)
+    folder=tmp_path/'not-a-db'; folder.mkdir()
+    with pytest.raises(ValueError,match='nonregular'): r.run(plan(),root,folder)
     os.link(file,lock_path)
     with pytest.raises(ValueError,match='linked'):
         with r.lock(lock_path): pass
@@ -600,3 +601,55 @@ def test_failed_preview_and_cli(lab,monkeypatch,tmp_path,capsys):
     p=tmp_path/'plan.json'; r.atomic(p,plan())
     assert r.main(['--plan',str(p),'--out',str(root),'--ledger',str(ledger),'--resume'])==1
     assert json.loads(capsys.readouterr().out)['campaign_id']==key
+
+
+def test_resume_missing_ledger(tmp_path):
+    with pytest.raises(ValueError,match='missing recovery ledger'):
+        r.run(plan(),tmp_path/'missing',tmp_path/'absent.db',resume=True)
+    assert not (tmp_path/'absent.db').exists()
+
+
+def test_platform_rejection_before_side_effects(tmp_path,monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setattr(r,'os',SimpleNamespace(name='nt'))
+    with pytest.raises(ValueError,match='POSIX'): r.run(plan(),tmp_path/'run',tmp_path/'db')
+    with pytest.raises(ValueError,match='POSIX'):
+        with r.lock(tmp_path/'lock'): pass
+    assert not list(tmp_path.iterdir())
+
+
+def test_inventory_walk_error(tmp_path,monkeypatch):
+    def broken(folder,*,followlinks,onerror):
+        onerror(PermissionError('directory enumeration failed'))
+    monkeypatch.setattr(r.os,'walk',broken)
+    with pytest.raises(PermissionError,match='enumeration'): r.inventory(tmp_path)
+
+
+def test_wrong_ledger_kind(lab):
+    root,ledger,_,_=lab
+    root.mkdir(); c.write_json(root/'report.json',{})
+    Ledger(ledger).record('benchmark',root)
+    with pytest.raises(ValueError,match='sealed campaign'): launch(lab,resume=True)
+
+
+def test_final_verification_failure(lab,monkeypatch):
+    root,ledger,_,_=lab
+    monkeypatch.setattr(c,'verify',lambda *args:False)
+    with pytest.raises(RuntimeError,match='seal verification failed'): launch(lab)
+    assert len(Ledger(ledger).list())==1
+
+
+def test_recovery_entrypoint(tmp_path,monkeypatch):
+    import runpy
+    # Cover the actual module entry point on a tiny genuine preview.
+    p=plan(); p['jobs']=[p['jobs'][0]]
+    plan_path=tmp_path/'plan.json'; r.atomic(plan_path,p)
+    root=tmp_path/'run'; ledger=tmp_path/'db'
+    monkeypatch.setattr(sys,'argv',['host.recovery','--plan',str(plan_path),
+                                  '--out',str(root),'--ledger',str(ledger)])
+    # runpy warns because the module is already imported by these tests.
+    with pytest.warns(RuntimeWarning,match='found in sys.modules'):
+        with pytest.raises(SystemExit) as exc:
+            runpy.run_module('host.recovery',run_name='__main__')
+    assert exc.value.code==0
+    assert c.verify(ledger,Ledger(ledger).list()[0]['id'])
