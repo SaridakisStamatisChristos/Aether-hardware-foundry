@@ -1,4 +1,13 @@
-# Aether Hardware Foundry 1.6 — workload-specific instruction discovery
+# Aether Hardware Foundry 1.7 — joint algorithm–hardware optimization
+
+The new co-optimization runner compares a freshly built reference CPU with bounded, training-selected fused-instruction variants, retaining distinct held-out programs for validation and reporting. Selection uses instruction count, routed resources and timing, with an explicit LUT4 budget. See [joint optimization](docs/COOPTIMIZATION.md).
+
+```sh
+python -m host.coopt --training examples/fusion.json --holdout examples/fusion-holdout.json --out build/coopt-preview
+# With the pinned FPGA toolchain, add --execute.
+```
+
+## v1.6 — workload-specific instruction discovery
 
 The ISA discovery runner mines a bounded corpus of straight-line AHL-16 assembly, evaluates 25 ordered register-operation pairs, rewrites non-overlapping same-register pairs and generates an isolated extended pipelined CPU. The historical CPU and ISA remain unchanged. See [instruction discovery](docs/ISA_DISCOVERY.md).
 
