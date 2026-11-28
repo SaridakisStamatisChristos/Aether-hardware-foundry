@@ -8,6 +8,7 @@ from pathlib import Path
 from host import board
 from host.architecture import Kernel, candidates
 from host.precision import CompactTree
+from host.datapath import DatapathTree, equivalence_sources, equivalence_command
 from host.benchmark import workload, measure, digest
 from host.explore import stimulus, scoreboard, testbench
 from host.deploy import fixture
@@ -18,10 +19,12 @@ DEFAULT_SEEDS = (42, 7)
 RESOURCE_KEYS = ('LUT4', 'DFF', 'MULT18X18', 'MULT36X36', 'BSRAM')
 
 
-def bank(k):
+def bank(k, *, optimized=False):
+    if type(optimized) is not bool: raise ValueError('invalid optimization flag')
     if k.width*k.length > 32 or k.result_width > 64:
         raise ValueError('UART image requires <=32 packed bits per input and <=64 output bits')
-    return (*candidates(k), CompactTree(k, 'tree', k.length))
+    base = (*candidates(k), CompactTree(k, 'tree', k.length))
+    return base + tuple(DatapathTree(k, 'tree', k.length, order) for order in ('source','width')) if optimized else base
 
 
 def sha(data):
@@ -50,6 +53,7 @@ def verify(a, folder, vectors, stream, execute, timeout):
     sources.update({'tb_benchmark.sv':testbench(a,rows).encode(),
                     'tb_reset.sv':testbench(a,reset_rows).encode(),
                     'tb_uart_kernel.sv':fixture(a).encode()})
+    if isinstance(a,DatapathTree): sources.update(equivalence_sources(a))
     for name,data in sources.items(): (folder/name).write_bytes(data)
     stages = {}
     for label, top, files in (
@@ -62,6 +66,8 @@ def verify(a, folder, vectors, stream, execute, timeout):
             stages[compile_name] = board.stage(folder,compile_name,['iverilog','-g2012','-s',top,'-o',label+'.sim',*files],timeout)
             if stages[compile_name]['status']=='pass':
                 stages[sim_name] = board.stage(folder,sim_name,['vvp',label+'.sim'],timeout)
+    if isinstance(a,DatapathTree):
+        stages['bounded_equivalence'] = board.stage(folder,'bounded_equivalence',equivalence_command(a),timeout) if execute else {'status':'not_run'}
     return {'benchmark':stats,'reset_scoreboard':reset_stats,'stages':stages,
             'source_sha256':{n:sha(d) for n,d in sources.items()}}
 
@@ -79,10 +85,10 @@ def routed_measurement(a, trials):
             'estimated_core_results_per_second_at_board_clock':board.FREQUENCY*1e6/a.interval}
 
 
-def discover(k,out,*,count=32,seed=20261128,seeds=DEFAULT_SEEDS,workers=2,execute=False,timeout=600):
+def discover(k,out,*,count=32,seed=20261128,seeds=DEFAULT_SEEDS,workers=2,execute=False,timeout=600,optimized=False):
     seeds=validate_execution(seeds,timeout,workers)
     if type(seed) is not int or not 0<=seed<2**32: raise ValueError('invalid workload seed')
-    arch=bank(k)
+    arch=bank(k,optimized=optimized)
     vectors=list(workload(k,count,seed))
     if count*sum(a.interval+a.latency+1 for a in arch)>300000:
         raise ValueError('discovery exceeds cycle budget')
@@ -117,6 +123,7 @@ def discover(k,out,*,count=32,seed=20261128,seeds=DEFAULT_SEEDS,workers=2,execut
     complete=all(r['qualified'] for r in rows)
     report={'schema':1,'kernel':{**asdict(k),'coefficients':list(k.coefficients)},'device':board.DEVICE,
             'clock_mhz':board.FREQUENCY,'seeds':list(seeds),'workload_seed':seed,'workload_count':count,
+            'optimized_datapath':optimized,
             'workload_sha256':digest(vectors),'expected_result_sha256':expected,'candidates':rows,
             'comparison_ready':complete,'qualified_pareto':pareto,
             'area_choice':min((r for r in rows if r['name'] in pareto),key=lambda r:(objectives(r),r['name']))['name'] if complete else None,
@@ -134,9 +141,10 @@ def main(argv=None):
     p.add_argument('--count',type=int,default=32); p.add_argument('--seed',type=int,default=20261128)
     p.add_argument('--seeds',type=int,nargs='+',default=DEFAULT_SEEDS); p.add_argument('--workers',type=int,default=2)
     p.add_argument('--timeout',type=int,default=600); p.add_argument('--out',required=True,type=Path)
+    p.add_argument('--optimized',action='store_true',help='include modular sparse datapath trees')
     p.add_argument('--execute',action='store_true'); a=p.parse_args(argv)
     k=Kernel(a.kind,a.width,a.length,not a.unsigned,a.fraction,a.output_width,tuple(a.coefficients))
-    r=discover(k,a.out,count=a.count,seed=a.seed,seeds=a.seeds,workers=a.workers,execute=a.execute,timeout=a.timeout)
+    r=discover(k,a.out,count=a.count,seed=a.seed,seeds=a.seeds,workers=a.workers,execute=a.execute,timeout=a.timeout,optimized=a.optimized)
     print(json.dumps(r,indent=2,sort_keys=True,allow_nan=False))
     return int(a.execute and not r['comparison_ready'])
 
