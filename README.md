@@ -1,4 +1,16 @@
-# Aether Hardware Foundry 1.5 — multi-accelerator images
+# Aether Hardware Foundry 1.6 — workload-specific instruction discovery
+
+The ISA discovery runner mines a bounded corpus of straight-line AHL-16 assembly, evaluates 25 ordered register-operation pairs, rewrites non-overlapping same-register pairs and generates an isolated extended pipelined CPU. The historical CPU and ISA remain unchanged. See [instruction discovery](docs/ISA_DISCOVERY.md).
+
+```sh
+python -m host.isa_discovery --corpus examples/fusion.json --out build/fusion-preview
+# With the pinned FPGA toolchain:
+python -m host.isa_discovery --corpus examples/fusion.json --out build/fusion-routed --execute
+```
+
+This is a static corpus optimizer, not a general control-flow compiler. Physical board validation remains pending.
+
+## v1.5 — multi-accelerator images
 
 Compose two to sixteen independently generated mathematical accelerators behind one USB-UART protocol endpoint. The configuration fixes names, opcode assignments, arithmetic and architecture; a generated manifest and MicroPython-compatible client identify the image. See [multi-accelerator systems](docs/MULTI_ACCELERATOR.md).
 
