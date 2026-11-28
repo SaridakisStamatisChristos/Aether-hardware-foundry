@@ -30,6 +30,19 @@ jobs:
           key=$(/usr/bin/python3 -c 'import json; r=json.load(open("build/research-result.json")); assert r["report"]["status"]=="pass" and r["report"]["routing_trials_bound"]==8 and len(r["report"]["jobs"])==4; print(r["campaign_id"])')
           /usr/bin/python3 -m host.campaign --ledger build/research-ledger.db --verify "$key"
           /usr/bin/python3 -m host.pcb_handoff --check build/research/pcb
+      - name: Derive and execute adaptive seed-confirmation campaign
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/oss-cad-suite/environment"
+          key=$(/usr/bin/python3 -c 'import json; print(json.load(open("build/research-result.json"))["campaign_id"])')
+          /usr/bin/python3 -m host.adaptive --ledger build/research-ledger.db --parent "$key" --out build/adaptive --budget 6 --pool 42 7 101
+          /usr/bin/python3 -m host.adaptive --ledger build/research-ledger.db --check build/adaptive
+          /usr/bin/python3 -c 'import json; r=json.load(open("build/adaptive/proposal.json")); assert r["status"]=="planned" and 0<r["routing_trials_bound"]<=6 and all(j["params"]["seeds"]==[7] for j in r["plan"]["jobs"])'
+          /usr/bin/python3 -m host.campaign --plan build/adaptive/plan.json --out build/followup --ledger build/research-ledger.db --execute > build/followup-result.json
+          cat build/followup-result.json
+          child=$(/usr/bin/python3 -c 'import json; r=json.load(open("build/followup-result.json")); assert r["report"]["status"]=="pass"; print(r["campaign_id"])')
+          /usr/bin/python3 -m host.campaign --ledger build/research-ledger.db --verify "$child"
+          /usr/bin/python3 -m host.adaptive --ledger build/research-ledger.db --check build/adaptive
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -38,4 +51,7 @@ jobs:
             build/research/
             build/research-ledger.db
             build/research-result.json
+            build/adaptive/
+            build/followup/
+            build/followup-result.json
           if-no-files-found: error

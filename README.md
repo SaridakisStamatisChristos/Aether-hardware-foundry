@@ -1,4 +1,13 @@
-# Aether Hardware Foundry 2.0 — research campaign foundation
+# Aether Hardware Foundry 2.1 — adaptive experiments
+
+Generate a bounded follow-up plan from sealed research evidence, prioritizing the weakest timing margin and testing unused routing seeds without changing the workload or training/holdout split. See [adaptive experiments](docs/ADAPTIVE_EXPERIMENTS.md).
+
+```sh
+python -m host.adaptive --ledger build/research-ledger.db --parent CAMPAIGN_ID --out build/adaptive --budget 6
+python -m host.adaptive --ledger build/research-ledger.db --check build/adaptive
+```
+
+## v2.0 — research campaign foundation
 
 Run bounded multi-engine hardware experiments from one versioned plan, with dependency gates, digital qualification, PCB handoffs and a sealed experiment ledger. See [research campaigns](docs/RESEARCH_CAMPAIGNS.md). No automatic hardware programming or manufacturing.
 
