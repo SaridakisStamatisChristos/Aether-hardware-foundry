@@ -112,7 +112,14 @@ def tool_identity(execute):
             if found is None:
                 raise ValueError('missing recovery tool: ' + name)
             resolved = Path(found).resolve(strict=True)
-            identity['tools'][name] = [str(resolved), file_digest(resolved)]
+            entry = {'launcher': str(resolved), 'sha256': file_digest(resolved)}
+            # OSS CAD Suite commonly places real executables behind bin/
+            # launchers. Bind those bytes too when the layout exposes them.
+            executable = Path(found).absolute().parent.parent/'libexec'/name
+            if executable.is_file():
+                binary = executable.resolve(strict=True)
+                entry['libexec'] = [str(binary),file_digest(binary)]
+            identity['tools'][name] = entry
         identity['environment'] = {k: os.environ.get(k) for k in
                                    ('PATH', 'LD_LIBRARY_PATH', 'PYTHONPATH',
                                     'PYTHONHOME', 'OSS_CAD_SUITE_PATH')}
@@ -230,7 +237,7 @@ def check_result(folder, job, execute, manifest):
     return {'id': job['id'], 'kind': job['kind'], **result}
 
 
-def validate(root, journal, identity, jobs, execute):
+def validate(root, journal, identity, jobs, execute, *, sealed=False):
     c.fields(journal, ('identity', 'jobs'))
     if c.canonical(journal['identity']) != c.canonical(identity):
         raise ValueError('recovery identity mismatch')
@@ -275,13 +282,13 @@ def validate(root, journal, identity, jobs, execute):
                 if not required <= actual_names <= permitted:
                     raise ValueError('unexpected attempt directory')
             for n, attempt in enumerate(attempts, 1):
-                c.fields(attempt, ('number','state'), ('manifest',))
+                c.fields(attempt, ('number','state'), ('manifest','reason'))
                 phase = attempt['state']
                 folder = attempt_path(root,job,n)
                 if type(attempt['number']) is not int or attempt['number']!=n:
                     raise ValueError('attempt sequence mismatch')
                 if phase == 'running':
-                    if n!=len(attempts) or state!='running' or 'manifest' in attempt:
+                    if sealed or n!=len(attempts) or state!='running' or 'manifest' in attempt or 'reason' in attempt:
                         raise ValueError('invalid running attempt')
                     if folder.exists() or folder.is_symlink():
                         if folder.is_symlink() or not folder.is_dir():
@@ -291,8 +298,14 @@ def validate(root, journal, identity, jobs, execute):
                 elif phase in ('interrupted','completed'):
                     if inventory(folder)!=attempt.get('manifest'):
                         raise ValueError('attempt artifact manifest mismatch')
-                    group_quiet(folder)
+                    if not sealed:
+                        group_quiet(folder)
+                    if phase=='interrupted':
+                        if attempt.get('reason')!='interruption_before_verified_commit':
+                            raise ValueError('invalid interruption reason')
                     if phase=='completed':
+                        if 'reason' in attempt:
+                            raise ValueError('completed attempt has interruption reason')
                         if n!=len(attempts) or state not in TERMINAL:
                             raise ValueError('invalid completed attempt')
                         expected = check_result(folder,job,execute,attempt['manifest'])
@@ -319,7 +332,46 @@ def validate(root, journal, identity, jobs, execute):
     missing = {running[0]['id']} if running else set()
     if not expected_dirs-missing <= actual <= expected_dirs:
         raise ValueError('unexpected campaign attempts')
+    if sealed and any(e['state'] not in TERMINAL for e in entries):
+        raise ValueError('sealed campaign contains nonterminal state')
     return running
+
+
+def sealed_journal(root, plan, report, ledger_path):
+    """Check recovery-specific metadata in addition to the ledger file seal."""
+    journal=load(root)
+    identity=journal['identity']
+    jobs,total=c.normalize(plan)
+    info=root.stat()
+    dbinfo=Path(ledger_path).stat()
+    execute=report['execute']
+    expected={'schema':SCHEMA,'root':str(root),'device':info.st_dev,'inode':info.st_ino,
+              'ledger':str(ledger_path),'ledger_device':dbinfo.st_dev,'ledger_inode':dbinfo.st_ino,
+              'execute':execute,'plan_sha256':digest(c.canonical(plan)),
+              'sources':read(root/'sources.json'),'logical_route_bound':total,
+              'attempt_route_bound':total*MAX_ATTEMPTS if execute else 0,
+              'max_attempts_per_job':MAX_ATTEMPTS}
+    c.fields(identity, (*expected,'toolchain'))
+    if type(execute) is not bool or any(c.canonical(identity[k])!=c.canonical(v) for k,v in expected.items()):
+        raise ValueError('sealed recovery identity mismatch')
+    validate(root,journal,identity,jobs,execute,sealed=True)
+    if {p.name for p in root.iterdir()}!={'attempts','plan.json','sources.json','checkpoint.json','report.json','progress.json'}:
+        raise ValueError('unexpected sealed recovery root artifact')
+    rows=[e['result'] for e in journal['jobs']]
+    charged=sum(j['routing_trials_bound']*len(e['attempts'])
+                for j,e in zip(jobs,journal['jobs'],strict=True)) if execute else 0
+    status='pass' if execute and all(x['status']=='pass' for x in rows) else (
+        'preview' if not execute and all(x['status'] in ('preview','deferred') for x in rows) else 'fail')
+    expected_recovery={'schema':SCHEMA,'attempt_route_bound':identity['attempt_route_bound'],
+                       'charged_route_trials':charged,'checkpoint_sha256':file_digest(root/'checkpoint.json')}
+    if (c.canonical(report.get('recovery'))!=c.canonical(expected_recovery)
+            or c.canonical(report.get('jobs'))!=c.canonical(rows)
+            or c.canonical(read(root/'progress.json'))!=c.canonical(rows)
+            or report.get('status')!=status
+            or report.get('plan_sha256')!=file_digest(root/'plan.json')
+            or report.get('source_manifest_sha256')!=file_digest(root/'sources.json')):
+        raise ValueError('sealed recovery report mismatch')
+    return journal
 
 
 def put_final(path, value):
@@ -340,7 +392,8 @@ def run(plan, out, ledger_path, *, execute=False, resume=False):
         raise ValueError('ledger overlaps campaign')
     if ledger_path.exists():
         regular(ledger_path)
-    root.parent.mkdir(parents=True,exist_ok=True)
+    if resume and not ledger_path.is_file():
+        raise ValueError('missing recovery ledger')
     ledger = Ledger(ledger_path)
     lock_path = root.with_name('.'+root.name+'.recovery.lock')
     for row in ledger.list():
@@ -348,6 +401,7 @@ def run(plan, out, ledger_path, *, execute=False, resume=False):
         if other != root and (root.is_relative_to(other) or other.is_relative_to(root)
                               or lock_path.is_relative_to(other) or ledger_path.is_relative_to(other)):
             raise ValueError('recovery overlaps sealed experiment')
+    root.parent.mkdir(parents=True,exist_ok=True)
     with lock(lock_path) as fd:
         sealed = next((r for r in ledger.list() if r['folder']==str(root)),None)
         if sealed is not None:
@@ -355,13 +409,11 @@ def run(plan, out, ledger_path, *, execute=False, resume=False):
                 raise FileExistsError(root)
             if sealed['kind']!='campaign' or not ledger.verify(sealed['id']):
                 raise ValueError('sealed campaign integrity failed')
-            journal = load(root)
-            if (journal['identity']['schema']!=SCHEMA
-                    or c.canonical(read(root/'plan.json'))!=c.canonical(plan)
-                    or journal['identity']['execute'] is not execute
-                    or journal['identity']['ledger']!=str(ledger_path)):
+            report=read(root/'report.json')
+            if c.canonical(read(root/'plan.json'))!=c.canonical(plan) or report['execute'] is not execute:
                 raise ValueError('sealed recovery identity mismatch')
-            return read(root/'report.json'),sealed['id']
+            sealed_journal(root,plan,report,ledger_path)
+            return report,sealed['id']
         if resume:
             if not root.is_dir():
                 raise ValueError('missing recovery root')
@@ -372,7 +424,7 @@ def run(plan, out, ledger_path, *, execute=False, resume=False):
         info = root.stat()
         sources = c.source_manifest()
         identity = {'schema':SCHEMA,'root':str(root),'device':info.st_dev,'inode':info.st_ino,
-                    'ledger':str(ledger_path),'ledger_inode':ledger_path.stat().st_ino,
+                    'ledger':str(ledger_path),'ledger_device':ledger_path.stat().st_dev,'ledger_inode':ledger_path.stat().st_ino,
                     'execute':execute,'plan_sha256':digest(c.canonical(plan)),
                     'sources':sources,'toolchain':tool_identity(execute),
                     'logical_route_bound':total,'attempt_route_bound':total*MAX_ATTEMPTS if execute else 0,
@@ -407,7 +459,7 @@ def run(plan, out, ledger_path, *, execute=False, resume=False):
             folder.mkdir(parents=True,exist_ok=True)
             sync_dir(folder.parent)
             sync_dir(folder.parent.parent)
-            entry['attempts'][-1].update(state='interrupted',manifest=inventory(folder,durable=True))
+            entry['attempts'][-1].update(state='interrupted',reason='interruption_before_verified_commit',manifest=inventory(folder,durable=True))
             entry['state']='interrupted'
             save(root,journal)
         results = {}

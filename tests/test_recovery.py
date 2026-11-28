@@ -166,7 +166,7 @@ def test_fail_closed(lab,monkeypatch,tmp_path,damage):
     with pytest.raises((ValueError,OSError,KeyError)):
         r.run(p,root,ledger,execute=execute,resume=True)
     assert calls==['dot']
-    assert not Ledger(ledger).list()
+    assert not ledger.exists() or not Ledger(ledger).list()
 
 
 def test_attempt_exhaustion(lab,monkeypatch):
@@ -203,7 +203,8 @@ def test_lock_and_path_guards(lab,tmp_path):
     with pytest.raises(ValueError): r.run(plan(),root,ledger,execute=1)
     with pytest.raises(ValueError): r.run(plan(),root,ledger,resume=True)
     launch(lab)
-    with pytest.raises(ValueError,match='overlaps'): r.run(plan(),root/'nested',ledger)
+    with pytest.raises(ValueError,match='overlaps'): r.run(plan(),root/'nested'/'deeper',ledger)
+    assert not (root/'nested').exists()
     assert calls==['dot','portable','pcb','joint']
 
 
@@ -266,3 +267,78 @@ def test_atomic_tmp_and_noncanonical(tmp_path):
 def test_worker_guard(lab,monkeypatch):
     cut_after_dot(lab,monkeypatch)
     with pytest.raises(ValueError,match='not authorized'): r.worker(lab[0],'portable',2)
+
+
+def test_sealed_empty_directory_tamper(lab):
+    root,ledger,_,_=lab
+    _,key=launch(lab)
+    (root/'attempts/dot/1/untracked-empty').mkdir()
+    # Legacy ledger hashes regular files; recovery additionally binds directories.
+    assert c.verify(ledger,key)
+    with pytest.raises(ValueError,match='manifest mismatch'): launch(lab,resume=True)
+
+
+@pytest.mark.parametrize('bad',['hash','path','status','extra'])
+def test_invalid_worker_result(lab,monkeypatch,bad):
+    root,ledger,calls,original=lab
+    def execute(root,job,number,fd):
+        original(root,job,number,fd)
+        path=r.attempt_path(root,job,number)/'result.json'
+        row=r.read(path)
+        if bad=='hash': row['report_sha256']='bad'
+        elif bad=='path': row['report']='../outside'
+        elif bad=='status': row['status']='preview'
+        else: row['unexpected']=True
+        r.atomic(path,row)
+    monkeypatch.setattr(r,'execute_attempt',execute)
+    with pytest.raises(ValueError): launch(lab)
+    assert calls==['dot'] and not Ledger(ledger).list()
+
+
+def test_worker_in_process(lab,monkeypatch):
+    root,ledger,calls,_=lab
+    # The private worker is tested directly as well as in the actual preview
+    # subprocess. Mock only the process-group check because this fixture runs
+    # in the test process.
+    monkeypatch.setattr(r,'group_quiet',lambda folder:None)
+    monkeypatch.setattr(r,'execute_attempt',lambda root,job,n,fd:r.worker(str(root),job['id'],n))
+    report,key=launch(lab)
+    assert report['status']=='pass' and c.verify(ledger,key)
+    assert calls==['dot','portable','pcb','joint']
+
+
+def test_worker_normal_failure_is_terminal(lab,monkeypatch):
+    root,ledger,_,_=lab
+    mock_engines(monkeypatch,fail='error')
+    monkeypatch.setattr(r,'group_quiet',lambda folder:None)
+    monkeypatch.setattr(r,'execute_attempt',lambda root,job,n,fd:r.worker(str(root),job['id'],n))
+    report,key=launch(lab)
+    assert report['status']=='fail' and report['jobs'][0]['status']=='error'
+    assert report['jobs'][0]['error_type']=='OSError'
+    assert c.verify(ledger,key)
+
+
+def test_inherited_lock_survives_controller(tmp_path):
+    import subprocess
+    lock_path=tmp_path/'lock'
+    ready=tmp_path/'ready'
+    release=tmp_path/'release'
+    code=("import sys,time; from pathlib import Path; "
+          "Path(sys.argv[1]).touch(); "
+          "exec('while not Path(sys.argv[2]).exists():\\n time.sleep(.01)')")
+    with r.lock(lock_path) as fd:
+        child=subprocess.Popen([sys.executable,'-c',code,str(ready),str(release)],pass_fds=(fd,))
+    try:
+        import time
+        deadline=time.monotonic()+10
+        while not ready.exists() and child.poll() is None and time.monotonic()<deadline:
+            time.sleep(.01)
+        assert ready.exists()
+        with pytest.raises(ValueError,match='writer'):
+            with r.lock(lock_path): pass
+    finally:
+        release.touch()
+        try: child.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            child.kill(); child.wait()
+    with r.lock(lock_path): pass

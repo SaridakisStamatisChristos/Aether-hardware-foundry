@@ -50,6 +50,9 @@ def parent(ledger_path,key):
         raise ValueError('invalid executed job status')
     if (report['status']=='pass')!=all(r['status']=='pass' for r in observed):
         raise ValueError('inconsistent parent status')
+    if 'recovery' in report or (root/'checkpoint.json').exists():
+        from host import recovery
+        recovery.sealed_journal(root,plan,report,Path(ledger_path).resolve())
     return root,plan,jobs,observed
 
 

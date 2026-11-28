@@ -37,7 +37,7 @@ The recovery backend is POSIX-only; Windows users retain the original one-shot
 controller. Use a local filesystem supporting flock, atomic rename, fsync and
 SQLite; network filesystems and hostile concurrent writers are outside scope.
 The checkpoint is local consistency, not a signature. Tool fingerprinting
-binds resolved launcher bytes, paths, Python and selected environment variables,
+binds resolved launcher bytes, available libexec binaries, paths, Python and selected environment variables,
 not every transitive shared library or device database; CI uses the existing
 SHA-256-pinned OSS CAD Suite archive. A new source or tool version requires a
 fresh campaign. No physical device is programmed, powered or manufactured.

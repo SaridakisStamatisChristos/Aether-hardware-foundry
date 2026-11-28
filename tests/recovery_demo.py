@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from host import campaign, recovery
+from host import campaign, recovery, adaptive
 from host.ledger import Ledger
 
 
@@ -60,6 +60,9 @@ def main():
             assert aa['board']==bb['board'] and aa['qualified']==bb['qualified'] is True
             assert aa['measurement']==bb['measurement']
     assert recovery.run(plan,out,ledger,execute=True,resume=True)==(report,key)
+    proposal=adaptive.derive(ledger,key,budget=2,pool=[42,7])
+    assert proposal['status']=='planned' and proposal['routing_trials_bound']==2
+    assert all(j['params']['seeds']==[7] for j in proposal['plan']['jobs'])
     print(json.dumps({'recovery_campaign_id':key,'clean_campaign_id':clean_key,
                       'actual_recovery_attempts':3,'logical_trials':2,
                       'completed_job_reused':True,'interrupted_artifacts_preserved':True,
