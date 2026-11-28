@@ -292,3 +292,215 @@ def test_wrong_slot_kind(fixture):
     Ledger(db).record('benchmark',folder)
     with pytest.raises(ValueError,match='wrong-kind'): run(fixture,resume=True)
     assert not calls
+
+
+def test_root_rejects_expression_job(fixture):
+    p=config()
+    p['root_plan']=lab.single_plan('partition',p['workloads'][0]['partition'])
+    with pytest.raises(ValueError,match='root must contain'): run(fixture,p)
+    assert not fixture[0].exists()
+
+
+def test_platform_guard(fixture,monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setattr(lab,'os',SimpleNamespace(name='nt'))
+    with pytest.raises(ValueError,match='POSIX'): run(fixture)
+
+
+def test_missing_root_and_nested_sealed_path(fixture,tmp_path):
+    root,db,*_=fixture
+    Ledger(db)
+    with pytest.raises(ValueError,match='missing laboratory root'): run(fixture,resume=True)
+    sealed=tmp_path/'sealed'; sealed.mkdir()
+    r.atomic(sealed/'report.json',{})
+    Ledger(db).record('benchmark',sealed)
+    with pytest.raises(ValueError,match='overlaps sealed'):
+        lab.run(config(),sealed/'nested',db)
+    future=root/'nested'; future.mkdir(parents=True)
+    r.atomic(future/'report.json',{})
+    Ledger(db).record('benchmark',future)
+    # A recorded descendant remains even when its directory is missing.
+    import shutil
+    shutil.rmtree(root)
+    with pytest.raises(ValueError,match='existing evidence'): run(fixture)
+
+
+@pytest.mark.parametrize('bad',['final_file','slot_file','out_of_range','nested_record','alien_record',
+                                 'wrong_kind','missing_node_slot','later_lock','partial_final',
+                                 'extra_after_stop','lock_after_stop','node_before_campaign'])
+def test_layout_and_order_fail_closed(fixture,bad):
+    root,db,_,calls,_=fixture
+    p=config(); run(fixture,p,max_steps=0)
+    ledger=Ledger(db)
+    if bad=='final_file': (root/'final').write_text('x')
+    elif bad=='slot_file': (root/'campaign-000').write_text('x')
+    elif bad=='out_of_range': (root/'campaign-008').mkdir()
+    elif bad=='nested_record':
+        folder=root/'campaign-000/nested'; folder.mkdir(parents=True)
+        r.atomic(folder/'report.json',{}); ledger.record('campaign',folder)
+    elif bad=='alien_record':
+        # The path is not a known slot; even missing files cannot hide the row.
+        folder=root/'alien'; folder.mkdir()
+        r.atomic(folder/'report.json',{}); ledger.record('campaign',folder)
+        import shutil
+        shutil.rmtree(folder)
+    elif bad=='wrong_kind':
+        folder=root/'lineage-000'; folder.mkdir()
+        r.atomic(folder/'report.json',{}); ledger.record('campaign',folder)
+    elif bad=='missing_node_slot':
+        (root/'lineage-000').mkdir()
+    elif bad=='later_lock': (root/'.campaign-002.recovery.lock').touch()
+    elif bad=='partial_final': (root/'final').mkdir()
+    elif bad in ('extra_after_stop','lock_after_stop'):
+        run(fixture,p,resume=True)
+        if bad=='extra_after_stop': (root/'campaign-006').mkdir()
+        else: (root/'.campaign-006.recovery.lock').touch()
+    else:
+        (root/'campaign-000').mkdir(); (root/'lineage-000').mkdir()
+    before=list(calls)
+    with pytest.raises(ValueError): run(fixture,p,resume=True)
+    assert calls==before
+
+
+def test_sealed_record_replay_mismatch(fixture):
+    root,db,_,calls,_=fixture
+    p=config(); run(fixture,p,max_steps=1)
+    # Create a separate validly sealed record with deliberately wrong semantics.
+    folder=root/'foreign-record'; folder.mkdir()
+    r.atomic(folder/'report.json',{'wrong':True})
+    ledger=Ledger(db); key=ledger.record('laboratory',folder)
+    assert ledger.verify(key)
+    with pytest.raises(ValueError,match='replay mismatch'):
+        lab.exact_record(ledger,folder,'laboratory',{'expected':True})
+    with pytest.raises(ValueError,match='wrong ledger kind'):
+        lab.lookup(ledger,folder,'campaign')
+
+
+def test_record_partial_reconciliation(fixture,tmp_path,monkeypatch):
+    _,db,*_=fixture
+    ledger=Ledger(db); folder=tmp_path/'record'; folder.mkdir()
+    record={'status':'stopped'}
+    with pytest.raises(ValueError,match='unsealed'):
+        lab.exact_record(ledger,folder,'laboratory',record,verify_only=True)
+    (folder/'foreign').touch()
+    with pytest.raises(ValueError,match='unexpected partial'):
+        lab.exact_record(ledger,folder,'laboratory',record)
+    (folder/'foreign').unlink()
+    r.atomic(folder/'report.json',record)
+    (folder/'report.json.tmp').write_text('incomplete')
+    key=lab.exact_record(ledger,folder,'laboratory',record)
+    assert ledger.verify(key) and not (folder/'report.json.tmp').exists()
+    (folder/'extra-empty').mkdir()
+    assert ledger.verify(key)
+    with pytest.raises(ValueError,match='damaged'):
+        lab.exact_record(ledger,folder,'laboratory',record)
+    bad=tmp_path/'bad-record'
+    monkeypatch.setattr(Ledger,'verify',lambda *args:False)
+    with pytest.raises(RuntimeError,match='seal failed'):
+        lab.exact_record(ledger,bad,'laboratory',record)
+
+
+def test_pause_exposes_unsealed_reservation(fixture,monkeypatch):
+    root,db,_,calls,worker=fixture
+    def cut(root,job,n,fd):
+        worker(root,job,n,fd)
+        if job['kind']=='partition': raise Cut()
+    monkeypatch.setattr(r,'execute_attempt',cut)
+    with pytest.raises(Cut): run(fixture)
+    before=list(calls)
+    paused,key=run(fixture,resume=True,max_steps=0)
+    assert key is None and paused['experiments']==3
+    assert paused['charged_attempt_trials']==3
+    assert paused['unsealed_attempt_reservation']==4
+    assert calls==before
+    monkeypatch.setattr(r,'execute_attempt',worker)
+    done,_=run(fixture,resume=True)
+    assert done['events'][3]['charged_attempt_trials']==4
+
+
+def test_final_seal_never_recreates_missing_lineage(fixture,monkeypatch):
+    root,db,_,calls,_=fixture
+    report,key=run(fixture)
+    original=lab.lookup
+    def missing(ledger,folder,kind):
+        if folder.name=='lineage-000': return None
+        return original(ledger,folder,kind)
+    monkeypatch.setattr(lab,'lookup',missing)
+    before=list(calls)
+    with pytest.raises(ValueError,match='unsealed'):
+        run(fixture,resume=True)
+    assert calls==before and Ledger(db).verify(key)
+
+
+def test_campaign_plan_provenance_and_charge(fixture):
+    root,db,_,_,_=fixture
+    p=config(); run(fixture,p,max_steps=1)
+    ledger=Ledger(db); folder=root/'campaign-000'
+    env=r.read(root/'identity.json')
+    bad=copy.deepcopy(p['root_plan']); bad['jobs'][0]['params']['seeds']=[7]
+    with pytest.raises(ValueError,match='plan identity'):
+        lab.evidence(ledger,folder,bad,env)
+    with pytest.raises(ValueError,match='provenance'):
+        lab.evidence(ledger,folder,p['root_plan'],{**env,'toolchain':{}})
+    key,report=lab.evidence(ledger,folder,p['root_plan'],env)
+    nxt=lab.action(p['root_plan'],'root','initial_training')
+    for charge in (-1,True,3):
+        forged=copy.deepcopy(report); forged['recovery']['charged_route_trials']=charge
+        with pytest.raises(ValueError,match='reservation'):
+            lab.summarize(ledger,folder,nxt,key,forged)
+
+
+@pytest.mark.parametrize('boundary',['dispatch','final'])
+def test_identity_drift_boundaries(fixture,monkeypatch,boundary):
+    root,db,_,calls,_=fixture
+    p=config()
+    if boundary=='final': run(fixture,p)
+    else: run(fixture,p,max_steps=0)
+    original=lab.identity; n=0
+    def changed(*args):
+        nonlocal n
+        n+=1
+        value=original(*args)
+        if n>1: value['toolchain']={'drift':True}
+        return value
+    monkeypatch.setattr(lab,'identity',changed)
+    before=list(calls)
+    with pytest.raises(ValueError,match='identity changed'):
+        run(fixture,p,resume=True)
+    assert calls==before
+
+
+def test_dispatch_mismatch(fixture,monkeypatch):
+    original=r.run
+    def bad(*args,**kwargs):
+        report,key=original(*args,**kwargs)
+        return report,'0'*64
+    monkeypatch.setattr(r,'run',bad)
+    with pytest.raises(ValueError,match='dispatch evidence mismatch'): run(fixture)
+    assert fixture[3]==[('portable',42)]
+
+
+def test_failed_evolution_keeps_cpu_control(fixture,monkeypatch):
+    def stage(folder,name,args,timeout):
+        if name=='equivalence': return {'status':'fail'}
+        return mock_stage(folder,name,args,timeout)
+    monkeypatch.setattr(board,'stage',stage)
+    report,_=run(fixture)
+    assert report['events'][4]['result']['verdict']=='unverified'
+    assert report['events'][4]['status']=='fail'
+    assert report['events'][5]['result']['mode']=='software'
+
+
+def test_choose_guard_and_entrypoint(fixture,monkeypatch,tmp_path):
+    import runpy
+    import sys
+    p=config(); root,db,*_=fixture
+    with pytest.raises(ValueError,match='missing laboratory lineage'):
+        lab.choose(p,[{}],None)
+    cfg=tmp_path/'config.json'; r.atomic(cfg,p)
+    monkeypatch.setattr(sys,'argv',['host.laboratory','--config',str(cfg),'--out',
+                                   str(root),'--ledger',str(db),'--execute','--max-steps','0'])
+    with pytest.warns(RuntimeWarning,match='found in sys.modules'):
+        with pytest.raises(SystemExit) as exc:
+            runpy.run_module('host.laboratory',run_name='__main__')
+    assert exc.value.code==0 and root.is_dir()

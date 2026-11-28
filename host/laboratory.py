@@ -172,7 +172,7 @@ def slot(root,index,kind):
 
 def layout(root,ledger,pol):
     """Reject alien slots, gaps and overlapping ledger entries before dispatch."""
-    campaigns=set(); nodes=set()
+    campaigns=set(); nodes=set(); locks=set()
     for p in root.iterdir():
         recovery.safe_path(p)
         if p.name=='identity.json':
@@ -189,7 +189,7 @@ def layout(root,ledger,pol):
             continue
         match=re.fullmatch(r'\.campaign-([0-9]{3})\.recovery\.lock',p.name)
         if match and int(match[1])<pol['max_experiments']:
-            recovery.regular(p); continue
+            recovery.regular(p); locks.add(int(match[1])); continue
         raise ValueError('unexpected laboratory artifact')
     for row in ledger.list():
         other=Path(row['folder'])
@@ -208,7 +208,9 @@ def layout(root,ledger,pol):
             raise ValueError('laboratory overlaps sealed experiment')
     if campaigns!=set(range(len(campaigns))) or not nodes<=campaigns or nodes!=set(range(len(nodes))):
         raise ValueError('laboratory slot gap or out-of-order lineage')
-    return campaigns,nodes
+    if locks-set(range(len(campaigns)+1)):
+        raise ValueError('out-of-order recovery lock')
+    return campaigns,nodes,locks
 
 
 def evidence(ledger,folder,plan,env):
@@ -275,14 +277,17 @@ def final_report(env,events,tip,lineage_state,reason):
 
 def drive(root,ledger,env,*,max_steps,verify_only):
     pol=env['policy']
-    existing,nodes=layout(root,ledger,pol)
+    existing,nodes,locks=layout(root,ledger,pol)
+    # Once a final seal exists, resume is a read-only evidence replay. Even
+    # an absent lineage seal is corruption, not permission to regenerate it.
+    verify_only=verify_only or lookup(ledger,root/'final','laboratory') is not None
     events=[]; tip=None; lineage_state=None; new=0; used_nodes=set()
     while True:
         index=len(events)
         nxt=choose(pol,events,lineage_state)
         reason=admission(pol,events,nxt)
         if reason is not None:
-            if existing-set(range(index)) or nodes-used_nodes:
+            if existing-set(range(index)) or nodes-used_nodes or locks-set(range(index)):
                 raise ValueError('unexpected experiments beyond stopping condition')
             if c.canonical(identity(root,ledger.path,pol))!=c.canonical(env):
                 raise ValueError('laboratory identity changed')
@@ -298,8 +303,11 @@ def drive(root,ledger,env,*,max_steps,verify_only):
             if verify_only:
                 raise ValueError('laboratory is not sealed')
             if max_steps is not None and new>=max_steps:
+                # A partially executed slot has unsealed charges. Expose the
+                # worst-case reservation separately, never claim zero spend.
                 return {'schema':SCHEMA,'status':'paused','experiments':index,
                         'charged_attempt_trials':sum(e['charged_attempt_trials'] for e in events),
+                        'unsealed_attempt_reservation':nxt['reservation'] if folder.exists() else 0,
                         'next':nxt,'lineage_tip':tip},None
             if c.canonical(identity(root,ledger.path,pol))!=c.canonical(env):
                 raise ValueError('laboratory identity changed before dispatch')
@@ -338,10 +346,12 @@ def run(raw,out,ledger_path,*,resume=False,max_steps=None,verify_only=False):
         raise ValueError('missing laboratory ledger')
     if root.exists() and not resume:
         raise FileExistsError(root)
+    if resume and not root.is_dir():
+        raise ValueError('missing laboratory root')
     ledger=Ledger(db)
     for row in ledger.list():
         other=Path(row['folder'])
-        if root.is_relative_to(other) or lock_path.is_relative_to(other):
+        if root.is_relative_to(other) or lock_path.is_relative_to(other) or db.is_relative_to(other):
             raise ValueError('laboratory overlaps sealed evidence')
         if other.is_relative_to(root) and not resume:
             raise ValueError('new laboratory contains existing evidence')

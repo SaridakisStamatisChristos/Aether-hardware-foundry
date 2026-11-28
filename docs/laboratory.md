@@ -75,3 +75,8 @@ executes a full root/lineage/partition/evolution/CPU-control sequence,
 kills the actual controlling process after the mixed partition worker
 finishes but before attempt commit, resumes, checks preserved attempts,
 reuses completed campaigns and verifies the final replay.
+
+The laboratory has a separate mandatory 95% branch/statement coverage gate.
+A completed laboratory resumes in verification-only mode. Paused summaries
+report sealed charges and separately disclose the full reservation of an
+unsealed in-flight campaign; that reservation is not a measured trial count.
