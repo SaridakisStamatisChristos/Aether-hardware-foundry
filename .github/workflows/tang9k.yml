@@ -1,0 +1,34 @@
+name: Tang Nano 9K qualification
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [cpu, fir]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned FPGA toolchain
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o suite.tgz https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-11-25/oss-cad-suite-linux-x64-20261125.tgz
+          echo "71c5f52ce8e5c44cbc0d5a5bb1aed654f36f3a999d4e13f4c68e076946451bbe  suite.tgz" | sha256sum --check
+          tar -xzf suite.tgz
+          rm suite.tgz
+      - name: Map, route, check timing and pack
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/oss-cad-suite/environment"
+          yosys -V
+          nextpnr-himbaechel --version
+          /usr/bin/python3 -m host.board --target ${{ matrix.target }} --out build/tang9k-${{ matrix.target }} --execute --timeout 600
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tang9k-${{ matrix.target }}
+          path: build/tang9k-${{ matrix.target }}/
