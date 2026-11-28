@@ -113,3 +113,21 @@ Four additional curated pipeline mutants extend the existing four-mutant
 gate. Actual Icarus/Yosys/nextpnr executions remain pending in CI; the local
 environment lacks those tools. No comparative area/timing improvement is
 claimed for the repaired candidate until all real trials complete.
+
+## Milestone 3 — promotion
+
+Run 46144322484, head 7f6c27c, passed all six map/route/pack trials and the
+artifact revalidation job. Reference CPU fmax at seeds 42/7/101 was
+30.3168106 / 29.0739937 / 31.2783451 MHz; pipelined CPU fmax was
+44.7187195 / 42.9516373 / 45.4318314 MHz. Worst-case LUT4: 5895 vs 2279;
+DFF: 1555 vs 895. The pipelined CPU was the sole Pareto candidate.
+
+The board CLI now defaults to cpu-pipelined; explicit cpu, cpu-compact and
+cpu-pipelined names remain stable. The FPGA qualification job exercises the
+omitted-target CLI path; physical exploration retains the reference comparator
+and identical seeds. The pipeline RTL vector fixture now checks each response
+against the reference RTL as well as the Python model, respecting each engine's
+latency. The new promotion commit requires fresh CI. No automatic programming,
+physical readiness claim or external SOTA claim is made. Clock fmax is not
+instruction throughput: the pipeline accepts and completes a command in four
+clock cycles including acceptance.

@@ -23,11 +23,13 @@ Install the OSS CAD Suite with Yosys, nextpnr-himbaechel and gowin_pack. CI uses
 the 2026-11-25 Linux x64 archive, checking the published SHA-256 digest before
 extraction. Activate its environment and run:
 
-    python3 -m host.board --target cpu --out build/cpu-9k --execute
+    python3 -m host.board --out build/cpu-9k --execute
+    python3 -m host.board --target cpu --out build/reference-9k --execute
     python3 -m host.board --target fir --out build/fir-9k --execute
 
-Without --execute only the source and preliminary report are generated. CPU uses
-the complete AHL-16 serial lab. FIR uses a signed 8-bit, three-element compact tree
+Without --execute only the source and preliminary report are generated. The default
+cpu-pipelined image uses the complete AHL-16 serial lab; explicit cpu retains the
+reference implementation and cpu-compact retains the initial compact variant. FIR uses a signed 8-bit, three-element compact tree
 with fraction=3 and coefficients (0,-7,8). Both reuse the same pin and reset profile.
 
 Each output directory must be new. A tool failure or invalid/missing artifact
@@ -47,8 +49,9 @@ FPGA resource estimate should be described as measured board performance.
 
 ## CI
 
-Tang Nano 9K qualification runs both targets independently, retains failure
-artifacts and does not permit timing failures. The previous hardware verification
+Tang Nano 9K qualification runs the default pipelined CPU and FIR independently,
+retains failure artifacts and does not permit timing failures. The separate physical
+exploration workflow retains the reference CPU as the three-seed comparator. The previous hardware verification
 workflow remains mandatory and unchanged. Twenty-two new Python tests exercise
 the runner and its failure gates using controlled fake tool outputs; only the real
 FPGA workflow can establish device fit and timing.
@@ -69,3 +72,11 @@ positive-capacity physical resource is required. Raw utilization counts are
 retained without modification. Ten regression cases cover the accepted
 placeholder and rejected malformed/over-budget reports. CPU bitstream
 qualification requires a fresh successful CI run.
+
+## Promotion evidence
+
+The reference and pipelined designs both passed all three seeds in run 46144322484.
+The pipelined design used at most 2279 LUT4 and 895 DFF and had a minimum routed
+fmax of 42.951637 MHz. The 27 MHz board clock is unchanged. The default promotion
+changes CLI selection and qualification, not the underlying tested HDL sources.
+The new direct RTL oracle gate and default CLI regression require fresh CI.

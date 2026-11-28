@@ -1,8 +1,28 @@
-# Aether Hardware Foundry 1.0 RC
+# Aether Hardware Foundry 1.1 — pipelined CPU default
 
-**Cumulative release candidate** — evolutionary circuit search, local desktop Studio, unified CLI, persistent experiment ledger and deterministic replay. Previous v0.8 engines are retained.
+**Digital FPGA qualification:** the pipelined AHL-16 CPU qualified on all three routing seeds (42, 7, 101). The prior reference and compact CPU remain available under their original explicit target names.
 
-Start: `python -m host.studio_gui` or `python -m host.studio --help`. For the complete new guide see [Foundry Studio](docs/FOUNDRY_STUDIO.md). Actual FPGA qualification remains pending.
+| Worst-case routed metric | Reference | Pipelined |
+|---|---:|---:|
+| LUT4 | 5895 | 2279 |
+| DFF | 1555 | 895 |
+| Fmax (MHz) | 29.0740 | 42.9516 |
+
+Evidence: [physical comparison, run 46144322484](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46144322484), tested head 7f6c27c. These are digital tool estimates, not measured board performance or instruction throughput. Physical hardware qualification is pending.
+
+Build the promoted default image using the pinned OSS CAD Suite:
+
+```sh
+python -m host.board --out build/cpu-default --execute
+python -m host.board --target cpu --out build/cpu-reference --execute
+python -m host.board --target cpu-compact --out build/cpu-compact --execute
+```
+
+The explicit `cpu-pipelined` target is identical to the default. The older `cpu` name deliberately remains the reference target so archived commands and comparisons keep their meaning. See [board qualification](docs/BOARD_QUALIFICATION.md) and [physical optimization](docs/PHYSICAL_OPTIMIZATION.md).
+
+Start the local Studio with `python -m host.studio_gui` or `python -m host.studio --help`. See [Foundry Studio](docs/FOUNDRY_STUDIO.md).
+
+The historical v0.8 source-release notes below describe their original evidence boundaries; the current board qualification above supersedes their dated synthesis-status statements.
 
 ---
 
@@ -30,7 +50,7 @@ sudo apt-get update && sudo apt-get install -y iverilog yosys make
 make verify
 ```
 
-GitHub Actions workflow supplied; no remote repository or workflow run is claimed. `make rtl` runs command-vector differential tests and real UART waveform testbench. `make synth` performs generic Yosys synthesis and structural checking, not FPGA placement/routing/timing closure.
+The GitHub Actions workflows now execute remote regression, RTL, and FPGA qualification checks. `make rtl` runs command-vector differential tests and real UART waveform testbench. `make synth` performs generic Yosys synthesis and structural checking, not FPGA placement/routing/timing closure.
 
 ## New: assembly and debugger
 
@@ -79,7 +99,7 @@ python -m host.deploy --kind dot --width 8 --length 4 --architecture folded --la
 make benchmark deploy
 ```
 
-Exact per-stage interval sizing and signed-digit constant multiplication lowering generate a compact tree candidate without changing the external arithmetic or timing contract. Benchmarks deliver identical ordered workloads to each candidate and report model cycles, result digests and structural resource budgets. The generated UART image supports up to 32 packed input bits per port and 64 result bits; it replaces the CPU image rather than operating as a dynamic overlay. See [resource, benchmark and deployment guide](docs/RESOURCE_BENCHMARK_DEPLOY.md). Real RTL, mapping, board pin validation and physical tests remain outstanding.
+Exact per-stage interval sizing and signed-digit constant multiplication lowering generate a compact tree candidate without changing the external arithmetic or timing contract. Benchmarks deliver identical ordered workloads to each candidate and report model cycles, result digests and structural resource budgets. The generated UART image supports up to 32 packed input bits per port and 64 result bits; it replaces the CPU image rather than operating as a dynamic overlay. See [resource, benchmark and deployment guide](docs/RESOURCE_BENCHMARK_DEPLOY.md). Real RTL and digital mapping have run in CI for the qualified board targets; physical electrical validation remains outstanding.
 
 ## Architecture
 
@@ -88,7 +108,8 @@ Exact per-stage interval sizing and signed-digit constant multiplication lowerin
 - `pico/`: MicroPython UART controller and common protocol. Supports original Pico and Pico 2 families with the matching MicroPython firmware. No SDK or C compiler needed for this path.
 - `host/`: executable reference model and direct USB-UART client (optional `python -m pip install pyserial`).
 - `tests/`: model, fault, randomized arithmetic, RTL differential and serial-link tests.
-- `boards/tang_nano_9k_usb/`: optional board-specific starting constraints for the onboard BL702 USB serial interface, not a verified bitstream.
+- `rtl/engine_pipeline.sv`: promoted board CPU with synchronous RAM fetch, registered operands and serialized command completion.
+- `boards/tang_nano_9k_usb/`: board constraints for the onboard BL702 USB serial interface, used in digitally qualified bitstreams.
 
 ## Bring-up order
 
@@ -98,7 +119,7 @@ Exact per-stage interval sizing and signed-digit constant multiplication lowerin
 4. Power both boards separately by USB. With power off, connect common GND, Pico GP0 (TX, physical pin 1) to verified FPGA RX, Pico GP1 (RX, physical pin 2) to verified FPGA TX. Never connect 5 V or the two 3.3 V supply rails together. Verify both IO bank voltages (use proper level shifting if different); avoid driving unpowered boards. Apply FPGA reset after power-up.
 5. Flash matching official MicroPython UF2, then copy `pico/protocol.py` and `pico/main.py` onto the Pico root using Thonny or mpremote. Reboot; serial REPL should print `Hardware lab factorial: 120` only if all demo checks pass.
 
-Physical boards, placement/routing, timing, UART tolerances, device reset behavior, and Pico execution have not been tested in the release environment. The first target is a candidate, not an electrical compatibility certification.
+Device-specific placement/routing and internal timing have been verified in CI. Physical board operation, UART tolerances, electrical compatibility, and Pico execution remain untested. The image is not an electrical compatibility certification.
 
 ## Milestones (target, not completed claims)
 

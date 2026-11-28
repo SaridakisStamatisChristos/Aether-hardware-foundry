@@ -8,6 +8,14 @@ module tb_engine;
 `ifdef AHL_PIPELINED_CPU
  wire busy;
  engine_pipeline dut(clk,rst,req,op,a,b,valid,status,result,busy);
+ // Compare each completed transaction against the unmodified reference RTL,
+ // not just against the shared Python stimulus generator.
+ wire oracle_valid;
+ wire [7:0] oracle_status;
+ wire [63:0] oracle_result;
+ reg [7:0] oracle_status_q;
+ reg [63:0] oracle_result_q;
+ engine oracle(clk,rst,req,op,a,b,oracle_valid,oracle_status,oracle_result);
 `else
  engine dut(clk,rst,req,op,a,b,valid,status,result);
 `endif
@@ -21,10 +29,17 @@ module tb_engine;
     req=1; @(negedge clk); req=0;
 `ifdef AHL_PIPELINED_CPU
     if(busy!==1 || valid!==0) $fatal(1,"pipeline did not accept command");
+    if(oracle_valid!==1) $fatal(1,"vector %0d reference response missing",n);
+    oracle_status_q=oracle_status;
+    oracle_result_q=oracle_result;
+    if(oracle_status_q!==expected_status || oracle_result_q!==expected_result)
+     $fatal(1,"vector %0d reference disagrees with model",n);
     // Inputs belong to the caller again immediately after acceptance.
     op=255; a=32'hdeadbeef; b=32'hcafebabe;
     repeat(2) begin @(negedge clk); if(busy!==1 || valid!==0) $fatal(1,"early response"); end
     @(negedge clk); if(busy!==0) $fatal(1,"busy after response");
+    if(oracle_valid!==0 || status!==oracle_status_q || result!==oracle_result_q)
+     $fatal(1,"vector %0d pipeline/reference mismatch got %h:%h expected %h:%h",n,status,result,oracle_status_q,oracle_result_q);
 `endif
     if(valid!==1 || status!==expected_status || result!==expected_result)
      $fatal(1,"vector %0d op=%h a=%h b=%h got %h:%h expected %h:%h",n,op,a,b,status,result,expected_status,expected_result);

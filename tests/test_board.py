@@ -16,14 +16,15 @@ def fake_run(folder,name,args,timeout):
     return {'status':'pass'}
 
 
-@pytest.mark.parametrize('target',['cpu','fir'])
+@pytest.mark.parametrize('target',['cpu','cpu-compact','cpu-pipelined','fir'])
 def test_build(tmp_path,monkeypatch,target):
     p=tmp_path/'build'; monkeypatch.setattr(board,'stage',fake_run)
     r=board.build(target,p,execute=True)
     assert r['qualified'] and r['physical_validation']=='not_run'
     assert r['bitstream_sha256']==hashlib.sha256(b'test image').hexdigest()
     assert all(hashlib.sha256((p/n).read_bytes()).hexdigest()==v for n,v in r['source_sha256'].items())
-    assert ('engine.sv' in r['source_sha256'])==(target=='cpu')
+    assert ('engine.sv' in r['source_sha256'])==(target in ('cpu','cpu-compact'))
+    assert ('engine_pipeline.sv' in r['source_sha256'])==(target=='cpu-pipelined')
     assert ('kernel_serial_top #' in (p/'top.sv').read_text())==(target=='fir')
     with pytest.raises(FileExistsError): board.build(target,p)
 
@@ -125,3 +126,28 @@ def test_placeholder_only_is_not_physical_evidence(tmp_path):
                              'utilization': {'DUMMY_CELL': {'used': 16, 'available': 0}}}))
     with pytest.raises(ValueError, match='missing physical resource'):
         board.timing_metrics(p)
+
+
+def test_promoted_default_and_stable_explicit_targets(tmp_path,monkeypatch):
+    monkeypatch.setattr(board,'stage',fake_run)
+    default=tmp_path/'default'
+    assert board.main(['--out',str(default),'--execute'])==0
+    report=json.loads((default/'report.json').read_text())
+    assert report['target']=='cpu-pipelined' and report['qualified']
+    assert 'engine_pipeline.sv' in report['source_sha256']
+    assert 'engine.sv' not in report['source_sha256']
+    assert report['source_sha256']=={
+        name:hashlib.sha256(data).hexdigest()
+        for name,data in board.source_inputs('cpu-pipelined').items()
+    }
+    for target in ('cpu','cpu-compact','cpu-pipelined','fir'):
+        folder=tmp_path/target
+        assert board.main(['--target',target,'--out',str(folder)])==0
+        result=json.loads((folder/'report.json').read_text())
+        assert result['target']==target
+        if target=='cpu':
+            assert not (folder/'engine.sv').read_bytes().startswith(b'`define')
+        if target=='cpu-compact':
+            assert (folder/'engine.sv').read_bytes().startswith(b'`define AHL_COMPACT_CPU\n')
+        if target=='cpu-pipelined':
+            assert result['source_sha256']==report['source_sha256']

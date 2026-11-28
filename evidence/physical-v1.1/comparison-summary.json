@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "kind": "routed-comparison-summary",
+  "run_id": 46144322484,
+  "tested_head": "7f6c27c7833bfa69c024a1cb836895434e902512",
+  "device": "GW1NR-LV9QN88PC6/I5",
+  "clock_mhz": 27,
+  "seeds": [
+    42,
+    7,
+    101
+  ],
+  "physical_validation": "not_run",
+  "reference": [
+    {
+      "seed": 42,
+      "lut4": 5895,
+      "dff": 1555,
+      "fmax_mhz": 30.316810607910156
+    },
+    {
+      "seed": 7,
+      "lut4": 5895,
+      "dff": 1555,
+      "fmax_mhz": 29.073993682861328
+    },
+    {
+      "seed": 101,
+      "lut4": 5895,
+      "dff": 1555,
+      "fmax_mhz": 31.278345108032227
+    }
+  ],
+  "pipelined": [
+    {
+      "seed": 42,
+      "lut4": 2274,
+      "dff": 895,
+      "fmax_mhz": 44.718719482421875
+    },
+    {
+      "seed": 7,
+      "lut4": 2274,
+      "dff": 895,
+      "fmax_mhz": 42.951637268066406
+    },
+    {
+      "seed": 101,
+      "lut4": 2279,
+      "dff": 895,
+      "fmax_mhz": 45.43183135986328
+    }
+  ],
+  "all_six_qualified": true,
+  "pareto": [
+    "cpu-pipelined"
+  ],
+  "source": "GitHub Actions compare job 140977644731 decoded report"
+}

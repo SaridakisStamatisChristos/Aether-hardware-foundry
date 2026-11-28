@@ -16,6 +16,8 @@ TOP = 'tang_nano_9k_usb'
 DEVICE = 'GW1NR-LV9QN88PC6/I5'
 FAMILY = 'GW1N-9C'
 FREQUENCY = 27.0
+# Preserve historical explicit target names; only the omitted CLI target changes.
+DEFAULT_TARGET = 'cpu-pipelined'
 
 
 def timing_metrics(path):
@@ -168,7 +170,8 @@ def build(target, out, *, execute=False, timeout=300, seed=42, reuse_map=None):
 
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--target',choices=['cpu','cpu-compact','cpu-pipelined','fir'],required=True)
+    p.add_argument('--target',choices=['cpu','cpu-compact','cpu-pipelined','fir'],default=DEFAULT_TARGET,
+                   help='board image (default: %(default)s; cpu is the historical reference)')
     p.add_argument('--out',required=True,type=Path)
     p.add_argument('--execute',action='store_true')
     p.add_argument('--timeout',type=int,default=300)
