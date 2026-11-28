@@ -63,6 +63,11 @@ jobs:
         run: |
           source "$RUNNER_TEMP/oss-cad-suite/environment"
           /usr/bin/python3 -m tests.partition_demo
+      - name: Autonomous research laboratory interruption and replay
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/oss-cad-suite/environment"
+          /usr/bin/python3 -m tests.laboratory_demo
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -78,4 +83,5 @@ jobs:
             build/lineage-demo/
             build/routed-evolution/
             build/partition-demo/
+            build/autonomous-laboratory-demo/
           if-no-files-found: error

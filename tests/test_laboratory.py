@@ -255,3 +255,40 @@ def test_cli(fixture,tmp_path,capsys):
     assert lab.main(args+['--verify'])==0
     assert json.loads(capsys.readouterr().out)['laboratory_id']==key
     with pytest.raises(SystemExit): lab.main(args+['--verify','--max-steps','1'])
+
+
+@pytest.mark.parametrize('kind,field,value',[
+    ('partition','deployment_choice',{'mode':'hardware'}),
+    ('partition','route_trials_observed',99),
+    ('evolution','promoted','forged'),
+    ('evolution','training_choice','forged'),
+    ('evolution','physical_validation','pass')])
+def test_nested_report_contract(fixture,tmp_path,kind,field,value):
+    raw=config()['workloads'][0][kind]
+    plan=lab.single_plan(kind,raw)
+    db=fixture[1]; root=tmp_path/'experiment'
+    report,key=r.run(plan,root,db,execute=True)
+    assert report['status']=='pass'
+    job=c.normalize(plan)[0][0]
+    detail=r.read(root/report['jobs'][0]['report'])
+    folder=(root/report['jobs'][0]['report']).parent
+    with pytest.raises(ValueError):
+        c.qualification_status(kind,{**detail,field:value},folder,True,job=job)
+
+
+def test_wrong_future_slot_before_dispatch(fixture):
+    root,db,_,calls,_=fixture
+    run(fixture,max_steps=0)
+    (root/'campaign-001').mkdir()
+    with pytest.raises(ValueError,match='gap'): run(fixture,resume=True)
+    assert not calls
+
+
+def test_wrong_slot_kind(fixture):
+    root,db,_,calls,_=fixture
+    run(fixture,max_steps=0)
+    folder=root/'campaign-000'; folder.mkdir()
+    r.atomic(folder/'report.json',{})
+    Ledger(db).record('benchmark',folder)
+    with pytest.raises(ValueError,match='wrong-kind'): run(fixture,resume=True)
+    assert not calls
