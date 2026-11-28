@@ -5,7 +5,12 @@ module tb_engine;
  wire valid; wire [7:0] status; wire [63:0] result;
  reg [7:0] expected_status; reg [63:0] expected_result;
  integer f,n,scanned;
+`ifdef AHL_PIPELINED_CPU
+ wire busy;
+ engine_pipeline dut(clk,rst,req,op,a,b,valid,status,result,busy);
+`else
  engine dut(clk,rst,req,op,a,b,valid,status,result);
+`endif
  initial begin
   repeat(3) @(negedge clk); rst=0;
   f=$fopen("build/vectors.txt","r"); if(!f) $fatal(1,"missing vectors");
@@ -14,6 +19,13 @@ module tb_engine;
    scanned=$fscanf(f,"%h %h %h %h %h\n",op,a,b,expected_status,expected_result);
    if(scanned==5) begin
     req=1; @(negedge clk); req=0;
+`ifdef AHL_PIPELINED_CPU
+    if(busy!==1 || valid!==0) $fatal(1,"pipeline did not accept command");
+    // Inputs belong to the caller again immediately after acceptance.
+    op=255; a=32'hdeadbeef; b=32'hcafebabe;
+    repeat(2) begin @(negedge clk); if(busy!==1 || valid!==0) $fatal(1,"early response"); end
+    @(negedge clk); if(busy!==0) $fatal(1,"busy after response");
+`endif
     if(valid!==1 || status!==expected_status || result!==expected_result)
      $fatal(1,"vector %0d op=%h a=%h b=%h got %h:%h expected %h:%h",n,op,a,b,status,result,expected_status,expected_result);
     @(negedge clk); if(valid!==0) $fatal(1,"valid not cleared"); n=n+1;
@@ -22,5 +34,5 @@ module tb_engine;
   $fclose(f); if(n<10000) $fatal(1,"too few vectors");
   $display("PASS %0d RTL command vectors",n); $finish;
  end
- initial begin #10000000; $fatal(1,"watchdog"); end
+ initial begin #30000000; $fatal(1,"watchdog"); end
 endmodule

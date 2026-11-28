@@ -6,11 +6,21 @@ module tb_program_memory;
  reg [31:0] a=0,b=0;
  wire valid; wire [7:0] status; wire [63:0] result;
  integer i;
+`ifdef AHL_PIPELINED_CPU
+ wire busy;
+ engine_pipeline dut(clk,rst,req,op,a,b,valid,status,result,busy);
+`else
  engine dut(clk,rst,req,op,a,b,valid,status,result);
+`endif
  task command(input [7:0] o,input [31:0] x,y,input [7:0] s,input [63:0] r);
   begin
    op=o; a=x; b=y; req=1;
    @(negedge clk);
+`ifdef AHL_PIPELINED_CPU
+   req=0;
+   repeat(3) @(negedge clk);
+   if(busy!==0) $fatal(1,"memory command stuck busy");
+`endif
    if(valid!==1 || status!==s || result!==r)
       $fatal(1,"memory command %h %h %h expected %h:%h got %h:%h",o,x,y,s,r,status,result);
    req=0;

@@ -50,7 +50,14 @@ module lab_top #(parameter integer CLOCK_HZ=27000000, BAUD=115200,
  parameter integer DIV=(CLOCK_HZ+BAUD/2)/BAUD, GAP=DIV*30)
  (input wire clk, rst, uart_rx_pin, output wire uart_tx_pin);
  wire req, response_valid; wire [7:0] op,status; wire [31:0] a,b; wire [63:0] result;
+`ifdef AHL_PIPELINED_CPU
+ wire busy;
+ serial_frontend #(.CLOCK_HZ(CLOCK_HZ),.BAUD(BAUD),.DIV(DIV),.GAP(GAP)) serial_io
+ (clk,rst,uart_rx_pin,uart_tx_pin,busy,response_valid,status,result,req,op,a,b);
+ engine_pipeline core(clk,rst,req,op,a,b,response_valid,status,result,busy);
+`else
  serial_frontend #(.CLOCK_HZ(CLOCK_HZ),.BAUD(BAUD),.DIV(DIV),.GAP(GAP)) serial_io
  (clk,rst,uart_rx_pin,uart_tx_pin,1'b0,response_valid,status,result,req,op,a,b);
  engine core(clk,rst,req,op,a,b,response_valid,status,result);
+`endif
 endmodule

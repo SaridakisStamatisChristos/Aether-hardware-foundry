@@ -77,17 +77,37 @@ def check_netlist(path, top=None):
             raise ValueError('wrong board port contract')
 
 
-def build(target, out, *, execute=False, timeout=300, seed=42):
-    if target not in ('cpu', 'cpu-compact', 'fir') or type(timeout) is not int or not 1 <= timeout <= 3600 or type(seed) is not int or not 0 <= seed < 2**31:
-        raise ValueError('invalid target, timeout or seed')
-    out = Path(out).resolve()
-    out.mkdir(parents=True, exist_ok=False)
+def reuse_mapping(folder, out, report, argv):
+    """Reuse a verified map within a single pinned-toolchain experiment."""
+    folder = Path(folder)
+    previous = json.loads((folder/'report.json').read_text(encoding='utf-8'))
+    identity = ('target','device','family','board','source_sha256')
+    if any(previous[k] != report[k] for k in identity):
+        raise ValueError('mapping source identity mismatch')
+    mapped = previous['stages']['map']
+    if mapped['status'] != 'pass' or mapped['argv'] != argv:
+        raise ValueError('mapping stage not reusable')
+    data = (folder/'mapped.json').read_bytes()
+    if hashlib.sha256(data).hexdigest() != previous['mapped_sha256']:
+        raise ValueError('mapped netlist hash mismatch')
+    (out/'mapped.json').write_bytes(data)
+    check_netlist(out/'mapped.json', TOP)
+    return {'status': 'pass', 'argv': argv, 'method': 'reuse',
+            'origin_seed': previous['seed']}
+
+
+def source_inputs(target):
+    if target not in ('cpu', 'cpu-compact', 'cpu-pipelined', 'fir'):
+        raise ValueError('invalid board target')
     sources = {n: (ROOT/'rtl'/n).read_bytes() for n in ('uart.sv','lab_top.sv')}
     top = (BOARD/'top.sv').read_text(encoding='utf-8')
     if target in ('cpu', 'cpu-compact'):
         sources['engine.sv'] = (ROOT/'rtl/engine.sv').read_bytes()
         if target == 'cpu-compact':
             sources['engine.sv'] = b'`define AHL_COMPACT_CPU\n' + sources['engine.sv']
+    elif target == 'cpu-pipelined':
+        sources['lab_top.sv'] = b'`define AHL_PIPELINED_CPU\n' + sources['lab_top.sv']
+        sources['engine_pipeline.sv'] = (ROOT/'rtl/engine_pipeline.sv').read_bytes()
     else:
         k = Kernel('fir', 8, 3, True, 3, None, (0,-7,8))
         a = CompactTree(k,'tree',k.length)
@@ -96,6 +116,17 @@ def build(target, out, *, execute=False, timeout=300, seed=42):
         top = top.replace('lab_top #', 'kernel_serial_top #')
     sources['top.sv'] = top.encode('utf-8')
     sources['pins.cst'] = (BOARD/'pins.cst').read_bytes()
+    return sources
+
+
+def build(target, out, *, execute=False, timeout=300, seed=42, reuse_map=None):
+    if target not in ('cpu', 'cpu-compact', 'cpu-pipelined', 'fir') or type(timeout) is not int or not 1 <= timeout <= 3600 or type(seed) is not int or not 0 <= seed < 2**31:
+        raise ValueError('invalid target, timeout or seed')
+    if reuse_map is not None and not execute:
+        raise ValueError('mapping reuse requires execution')
+    out = Path(out).resolve()
+    out.mkdir(parents=True, exist_ok=False)
+    sources = source_inputs(target)
     for name, data in sources.items():
         (out/name).write_bytes(data)
     stages = {name: {'status': 'not_run'} for name in ('map','route','pack')}
@@ -108,10 +139,19 @@ def build(target, out, *, execute=False, timeout=300, seed=42):
                 ('pack', ['gowin_pack','-d',FAMILY,'-o','image.fs','routed.json'])]
     if execute:
         for name, args in commands:
-            result = stages[name] = stage(out,name,args,timeout)
+            if name == 'map' and reuse_map is not None:
+                try:
+                    result = stages[name] = reuse_mapping(reuse_map,out,report,args)
+                except (OSError,ValueError,TypeError,KeyError,AttributeError) as exc:
+                    stages[name] = {'status':'error','argv':args,'error':str(exc)}
+                    break
+            else:
+                result = stages[name] = stage(out,name,args,timeout)
             if result['status'] != 'pass': break
             try:
-                if name == 'map': check_netlist(out/'mapped.json', TOP)
+                if name == 'map':
+                    check_netlist(out/'mapped.json', TOP)
+                    report['mapped_sha256'] = hashlib.sha256((out/'mapped.json').read_bytes()).hexdigest()
                 elif name == 'route':
                     check_netlist(out/'routed.json')
                     report['timing'] = timing_metrics(out/'timing.json')
@@ -128,7 +168,7 @@ def build(target, out, *, execute=False, timeout=300, seed=42):
 
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--target',choices=['cpu','cpu-compact','fir'],required=True)
+    p.add_argument('--target',choices=['cpu','cpu-compact','cpu-pipelined','fir'],required=True)
     p.add_argument('--out',required=True,type=Path)
     p.add_argument('--execute',action='store_true')
     p.add_argument('--timeout',type=int,default=300)

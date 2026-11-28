@@ -49,3 +49,67 @@ the expanded HDL and physical comparison must execute in CI. The original
 qualification jobs and 27 MHz constraint remain mandatory. Physical hardware
 bring-up is still pending. The 50% LUT4 utilization objective is a research goal,
 not a waived acceptance gate.
+
+## Timing repair — milestone 2
+
+The initial compact candidate is retained as cpu-compact, not silently rewritten.
+Measured evidence from run 46142989196 (artifact 15262647187):
+
+| Seed | Reference CPU fmax (MHz) | Compact CPU fmax (MHz) |
+|---|---:|---:|
+| 42 | 30.3168 | 27.0153 |
+| 7 | 29.0740 | 26.03 (fail) |
+| 101 | 31.2783 | 26.12 (fail) |
+
+The qualified compact seed used 4042 LUT4 and 583 DFF (versus 5895 and 1555
+for the reference). The critical path on each compact seed originated from
+the command-op register, passed through the program-memory selection/read
+logic, and ended at a CPU register write. Delays were approximately 37.02,
+38.42 and 38.29 ns; routing accounted for 25.34, 26.80 and 27.34 ns.
+The 27 MHz constraint is unchanged.
+
+### Repaired candidate
+
+cpu-pipelined uses a four-stage serialized transaction: accept and latch
+command/address, synchronous single-port RAM fetch and accelerator
+multiplication, register operand read and dot-product summation, then
+execute/writeback and response. The one-word-per-command ISA and UART
+request/response format are preserved. Internal response latency increases
+from one to four clock cycles including acceptance; callers must observe
+busy/valid rather than assume a one-cycle engine. No request is queued while
+busy. Physical reset aborts in-flight commands and invalidates memory; the
+protocol RESET command preserves loaded words. Invalid writes cannot set
+validity. Existing single-cycle reference and compact RTL remain supported.
+
+### Comparison workflow
+
+    python -m host.physical_explore --out build/pipeline --execute
+    python -m host.physical_explore --out build/legacy --candidate cpu-compact --execute
+
+The default candidate is now cpu-pipelined. All original seeds (42, 7, 101)
+remain required. The initial mapping for each architecture is reused within
+the same toolchain invocation only, after validating source identity, map
+command, top-level port contract and SHA-256. A successful map can be reused
+even after its routing fails. A failed map cannot be reused. No persistent
+cross-toolchain cache is claimed. After the first complete trial, remaining
+seeds execute concurrently (bounded to two workers by default). CI runs the
+two architectures in parallel; the independent compare job downloads all
+trial artifacts and validates their source manifests against its checkout,
+mapped netlist hashes, reuse provenance, timing data and bitstream hashes.
+Every seed must still qualify; failed or missing evidence makes CI fail.
+Duplicate push/PR exploration on feature branches is avoided.
+
+### Verification status
+
+Local Python suite: 423 tests passed, including the ten prior DSP-placeholder
+regressions; 97% overall combined statement/branch coverage, 99% for board
+and physical_explore modules. The 66 targeted board/exploration tests include
+tampered map/source/bitstream/timing evidence, incomplete sweeps and cache
+identity mismatch. Controlled tool fixtures verify exactly two syntheses,
+six routes and six pack operations for a successful two-by-three sweep.
+The new pipeline has the existing full RTL vector suite, UART regression,
+memory lifecycle and reset-at-each-stage/busy-request tests configured.
+Four additional curated pipeline mutants extend the existing four-mutant
+gate. Actual Icarus/Yosys/nextpnr executions remain pending in CI; the local
+environment lacks those tools. No comparative area/timing improvement is
+claimed for the repaired candidate until all real trials complete.
