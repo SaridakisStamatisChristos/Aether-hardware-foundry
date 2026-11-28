@@ -1,0 +1,35 @@
+name: v3.0 generalization experiment
+on:
+  pull_request:
+    paths:
+      - 'examples/laboratory-generalization.json'
+      - 'experiments/generalization.py'
+      - '.github/workflows/laboratory-generalization.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  generalization:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned FPGA toolchain
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o suite.tgz https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-11-25/oss-cad-suite-linux-x64-20261125.tgz
+          echo "71c5f52ce8e5c44cbc0d5a5bb1aed654f36f3a999d4e13f4c68e076946451bbe  suite.tgz" | sha256sum --check
+          tar -xzf suite.tgz
+          rm suite.tgz
+      - name: Run preregistered two-family autonomous experiment
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/oss-cad-suite/environment"
+          /usr/bin/python3 -m experiments.generalization
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: laboratory-generalization
+          path: build/generalization-experiment/
+          if-no-files-found: warn
