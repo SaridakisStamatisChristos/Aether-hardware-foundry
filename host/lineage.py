@@ -88,6 +88,8 @@ def campaign_evidence(ledger,key):
     for job,row in zip(jobs,rows,strict=True):
         if job['kind']=='handoff':
             continue
+        if job['kind'] not in c.LINEAGE_KINDS:
+            raise ValueError('expression experiments require their own confirmation protocol')
         margin=None
         if row['status']=='pass':
             # sealed_journal has already validated exact attempt path and hash.

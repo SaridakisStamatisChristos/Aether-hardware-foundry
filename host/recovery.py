@@ -243,7 +243,7 @@ def check_result(folder, job, execute, manifest):
             raise ValueError('invalid attempt result evidence')
         report_path=folder/expected
         report=json.loads(report_path.read_bytes())
-        if c.qualification_status(job['kind'],report,report_path.parent,execute)!=status:
+        if c.qualification_status(job['kind'],report,report_path.parent,execute,job=job)!=status:
             raise ValueError('attempt qualification status mismatch')
         result = {**result, 'report': folder.relative_to(folder.parents[2]).as_posix()+'/'+expected}
     return {'id': job['id'], 'kind': job['kind'], **result}
