@@ -4,7 +4,9 @@ A bounded, local research protocol over **executed, sealed v2.2 recovery campaig
 It does not replace the original campaign or adaptive planner. Every lineage node
 is a separate append-only ledger experiment; each edge binds a parent node, exact
 deterministically replayed proposal, child plan and child campaign report digest.
-The root preregisters disjoint training/holdout routing seed pools, a minimum
+The root fixes the policy before follow-up execution (initial root training data
+is already observed, so this is not retrospective-proof preregistration of the
+root itself). It specifies disjoint training/holdout routing seed pools, a minimum
 normalized clock margin (integer ppm), round routing bound, total charged-attempt
 bound and maximum follow-up generations (up to 15).
 
