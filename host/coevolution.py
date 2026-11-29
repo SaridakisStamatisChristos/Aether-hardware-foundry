@@ -6,6 +6,7 @@ import random
 from pathlib import Path
 
 from host import board, campaign, evolution, foundry, partition, recovery, routed_evolution as routed
+from host import coevolution_replay as replay
 from host.ir import optimize, validate
 from host.ledger import Ledger
 from host.physical_explore import validate_execution
@@ -143,6 +144,8 @@ def sealed_parent(ledger, key, raw):
     status = campaign.qualification_status('partition', report, folder, True, job=job)
     if report['sources'] != campaign.source_manifest() or campaign.canonical(report['toolchain']) != campaign.canonical(recovery.tool_identity(True)):
         raise ValueError('stale parent source or tool identity')
+    if status == 'pass' and report['choice']['cut'] is not None:
+        replay.parent_evidence(report, folder, raw)
     return report, status
 
 
@@ -164,7 +167,7 @@ def within(row, p):
     return row['measurement']['resources'][logic]['used'] <= p['max_logic_cells']
 
 
-def run(raw, settings, out, ledger_path, parent_key):
+def run(raw, settings, out, ledger_path, parent_key, *, seal=True):
     """Actual digital execution only. Parent must already be sealed and qualified."""
     root, db = recovery.safe_path(out), recovery.safe_path(ledger_path)
     if root.is_relative_to(db) or db.is_relative_to(root):
@@ -238,7 +241,30 @@ def run(raw, settings, out, ledger_path, parent_key):
               'modeled_batch_ns': binding['placement']['estimated_batch_ns'],
               'sources': sources, 'toolchain': toolchain, 'sources_unchanged': unchanged,
               'physical_validation': 'not_run', 'manufacturing_authorized': False}
-    # No deployment authorization yet: durable campaign replay and runtime
-    # package verification must be integrated before exposing a deployment API.
+    report['deployment'] = replay.deployment(binding, promoted, report)
     campaign.write_json(root/'report.json', report)
+    replay.verify_report(raw, settings, root, report, parent_key)
+    if seal:
+        key = ledger.record('coevolution', root)
+        if not ledger.verify(key):
+            raise ValueError('replacement seal failed')
     return report
+
+
+class Session:
+    """Read-only sealed replacement binding; no automatic board programming."""
+    def __init__(self, ledger_path, key, call):
+        report, folder = replay.sealed(ledger_path, key)
+        plan = report['deployment']
+        if plan is None:
+            raise ValueError('no confirmed replacement')
+        if routed.sha((folder/plan['image']).read_bytes()) != plan['bitstream_sha256']:
+            raise ValueError('replacement bitstream mismatch')
+        raw = report['binding']['partition_config']
+        _, self.base, self.core, self.residual, self.placeholder, _ = contract(raw)
+        self.client = KernelClient(call, plan['identity'], len(self.core.inputs)*self.base.width,
+                                   self.base.width, False)
+
+    def run(self, values):
+        return partition.execute_split(self.base, self.core, self.residual, self.placeholder,
+                                       values, self.client.run)
