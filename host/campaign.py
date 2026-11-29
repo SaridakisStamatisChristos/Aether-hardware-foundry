@@ -10,7 +10,7 @@ from host.ledger import Ledger
 from host.physical_explore import validate_execution
 
 SCHEMA = 'aether-campaign/1'
-KINDS = ('discovery','portable','coopt','handoff','evolution','partition')
+KINDS = ('discovery','portable','coopt','handoff','evolution','partition','coevolution')
 LINEAGE_KINDS = ('discovery','portable','coopt')
 
 
@@ -89,6 +89,16 @@ def normalize(plan):
                 trials=len(normalized['seeds']) if partition.plan(p)['choice']['cut'] is not None else 0
             if normalized['timeout']!=timeout or workers!=1:
                 raise ValueError('expression research requires matching timeout and one worker')
+        elif kind=='coevolution':
+            from host import coevolution, partition
+            fields(p,('partition','policy','parent_campaign','timeout'))
+            normalized,_=partition.config(p['partition'])
+            _,trials=coevolution.policy(p['policy'],normalized)
+            coevolution.contract(normalized)
+            if (not isinstance(p['parent_campaign'],str)
+                    or not re.fullmatch('[0-9a-f]{64}',p['parent_campaign'])
+                    or deps or normalized['timeout']!=timeout or p['timeout']!=timeout or workers!=1):
+                raise ValueError('invalid sealed-parent co-evolution job')
         else:
             fields(p,('source','board','seed'))
             source=p['source']
@@ -122,7 +132,7 @@ def source_manifest():
     return result
 
 
-def perform(job,root,known,limits,execute,*,source_paths=None):
+def perform(job,root,known,limits,execute,*,source_paths=None,ledger_path=None):
     p=job['params']; kind=job['kind']; out=root/job['id']
     common={'execute':execute,'workers':limits['workers'],'timeout':limits['timeout']}
     if kind=='discovery':
@@ -140,6 +150,13 @@ def perform(job,root,known,limits,execute,*,source_paths=None):
     elif kind=='partition':
         from host import partition
         r=partition.run(p,out,execute=execute)
+    elif kind=='coevolution':
+        from host import coevolution
+        if not execute or ledger_path is None:
+            raise ValueError('co-evolution requires executed sealed parent')
+        r=coevolution.run(p['partition'],p['policy'],out,ledger_path,p['parent_campaign'],seal=False)
+        if r['verdict']=='not_admitted':
+            raise ValueError('co-evolution parent not admitted')
     else:
         config=known[p['source']]['params'].get('config')
         source=root/p['source'] if source_paths is None else source_paths[p['source']]
@@ -150,12 +167,12 @@ def perform(job,root,known,limits,execute,*,source_paths=None):
     if not isinstance(r,dict) or canonical(json.loads(data))!=canonical(r):
         raise ValueError('returned report differs from artifact')
     # No qualification field is interpreted before the identity check above.
-    return {'status':qualification_status(kind,r,out,execute,job=job),
+    return {'status':qualification_status(kind,r,out,execute,job=job,ledger_path=ledger_path),
             'report':artifact.relative_to(root).as_posix(),
             'report_sha256':hashlib.sha256(data).hexdigest()}
 
 
-def qualification_status(kind,r,out,execute,*,job=None):
+def qualification_status(kind,r,out,execute,*,job=None,ledger_path=None):
     """Interpret verified job report bytes, also used by recovery replay."""
     if kind=='discovery':
         passed=r['comparison_ready'] is True and r['area_choice'] is not None
@@ -224,6 +241,17 @@ def qualification_status(kind,r,out,execute,*,job=None):
             raise ValueError('inconsistent expression qualification')
         if not execute and r['status']!='preview':
             raise ValueError('expression preview failed')
+    elif kind=='coevolution':
+        from host import coevolution, coevolution_replay
+        if not execute or job is None or ledger_path is None:
+            raise ValueError('missing co-evolution replay context')
+        p=job['params']
+        _,status=coevolution.sealed_parent(Ledger(ledger_path),p['parent_campaign'],p['partition'])
+        if status!='pass':
+            raise ValueError('unqualified co-evolution parent')
+        passed=coevolution_replay.verify_report(p['partition'],p['policy'],out,r,p['parent_campaign'])
+        if r['route_trials_bound']!=job['routing_trials_bound']:
+            raise ValueError('co-evolution job route bound mismatch')
     else:
         passed=(canonical(pcb_handoff.verify_package(out))==canonical(r)
                 and r['manufacturing_authorized'] is False
@@ -252,10 +280,10 @@ def run(plan,out,ledger_path,*,execute=False):
         blocked=[d for d in job['depends_on'] if results[d]['status']!=allowed]
         if blocked:
             state={'status':'blocked','blocked_by':blocked}
-        elif not execute and job['kind']=='handoff':
+        elif not execute and job['kind'] in ('handoff','coevolution'):
             state={'status':'deferred','reason':'requires qualified device artifacts'}
         else:
-            try: state=perform(job,root,by_id,plan['limits'],execute)
+            try: state=perform(job,root,by_id,plan['limits'],execute,ledger_path=ledger_path)
             except Exception as exc:
                 state={'status':'error','error_type':type(exc).__name__,'error':str(exc)}
         row={'id':ident,'kind':job['kind'],**state}
@@ -291,6 +319,28 @@ def verify(ledger_path,key):
         try:
             recovery.sealed_journal(root,recovery.read(root/'plan.json'),
                                     recovery.read(root/'report.json'),Path(ledger_path).resolve())
+        except (ValueError,OSError,KeyError,TypeError):
+            return False
+    else:
+        try:
+            plan=json.loads((root/'plan.json').read_bytes())
+            jobs,_=normalize(plan)
+            if any(j['kind']=='coevolution' for j in jobs):
+                report=json.loads((root/'report.json').read_bytes())
+                for job,row in zip(jobs,report['jobs'],strict=True):
+                    if job['kind']!='coevolution': continue
+                    if row['id']!=job['id'] or row['kind']!='coevolution':
+                        raise ValueError('co-evolution campaign job mismatch')
+                    if row['status'] in ('pass','fail'):
+                        expected=job['id']+'/report.json'
+                        if row['report']!=expected:
+                            raise ValueError('co-evolution report path mismatch')
+                        data=(root/expected).read_bytes()
+                        if hashlib.sha256(data).hexdigest()!=row['report_sha256']:
+                            raise ValueError('co-evolution report digest mismatch')
+                        if qualification_status('coevolution',json.loads(data),root/job['id'],
+                                report['execute'],job=job,ledger_path=ledger_path)!=row['status']:
+                            raise ValueError('co-evolution status mismatch')
         except (ValueError,OSError,KeyError,TypeError):
             return False
     return True

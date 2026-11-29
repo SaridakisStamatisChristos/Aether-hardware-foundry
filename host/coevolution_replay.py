@@ -208,11 +208,25 @@ def sealed(ledger_path,key):
     from host import coevolution as co
     recovery.regular(Path(ledger_path))
     ledger=Ledger(ledger_path)
-    records=[r for r in ledger.list() if r['id']==key and r['kind']=='coevolution']
+    records=[r for r in ledger.list() if r['id']==key and r['kind'] in ('coevolution','campaign')]
     if len(records)!=1 or not ledger.verify(key):
         raise ValueError('missing or damaged co-evolution seal')
     folder=Path(records[0]['folder'])
     report=json.loads((folder/'report.json').read_bytes())
+    if records[0]['kind']=='campaign':
+        plan=recovery.read(folder/'plan.json')
+        jobs,_=campaign.normalize(plan)
+        if (len(jobs)!=1 or jobs[0]['kind']!='coevolution'
+                or report['execute'] is not True or not campaign.verify(ledger_path,key)):
+            raise ValueError('not a verified co-evolution campaign')
+        row=report['jobs'][0]
+        if row['status']!='pass' or row['kind']!='coevolution':
+            raise ValueError('co-evolution campaign failed')
+        path=recovery.safe_path(folder/row['report'])
+        if not path.is_relative_to(folder):
+            raise ValueError('invalid replacement report path')
+        folder=path.parent
+        report=recovery.read(path)
     raw=report['binding']['partition_config']
     _,status=co.sealed_parent(ledger,report['parent'],raw)
     if status!='pass':

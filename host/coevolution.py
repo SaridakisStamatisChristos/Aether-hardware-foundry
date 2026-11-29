@@ -134,11 +134,29 @@ def corpora(base, core, p, q):
 
 
 def sealed_parent(ledger, key, raw):
-    matches = [r for r in ledger.list() if r['id'] == key and r['kind'] == 'partition']
+    matches = [r for r in ledger.list() if r['id'] == key and r['kind'] in ('partition','campaign')]
     if len(matches) != 1 or not ledger.verify(key):
         raise ValueError('missing or invalid sealed partition')
     folder = Path(matches[0]['folder'])
     report = json.loads((folder/'report.json').read_bytes())
+    if matches[0]['kind']=='campaign':
+        plan=recovery.read(folder/'plan.json')
+        jobs,_=campaign.normalize(plan)
+        if (len(jobs)!=1 or jobs[0]['kind']!='partition'
+                or campaign.canonical(jobs[0]['params'])!=campaign.canonical(raw)
+                or report['execute'] is not True or len(report['jobs'])!=1):
+            raise ValueError('parent must be an exact single-partition campaign')
+        row=report['jobs'][0]
+        if (row['kind']!='partition' or row['id']!=jobs[0]['id']
+                or row['status'] not in ('pass','fail') or not campaign.verify(ledger.path,key)):
+            raise ValueError('invalid sealed partition campaign')
+        detail=recovery.safe_path(folder/row['report'])
+        if not detail.is_relative_to(folder) or recovery.file_digest(detail)!=row['report_sha256']:
+            raise ValueError('parent report identity mismatch')
+        folder=detail.parent
+        report=recovery.read(detail)
+        if report['status']!=row['status']:
+            raise ValueError('parent campaign status mismatch')
     p, _ = partition.config(raw)
     job = {'params': p, 'routing_trials_bound': len(p['seeds']) if partition.plan(p)['choice']['cut'] is not None else 0}
     status = campaign.qualification_status('partition', report, folder, True, job=job)

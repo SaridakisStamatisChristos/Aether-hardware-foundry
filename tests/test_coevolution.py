@@ -109,7 +109,7 @@ def staged(monkeypatch):
             if control['failure']=='holdout-regression' and folder.parent.name=='holdout':
                 data['utilization'][logic]['used']=3
             file.write_text(json.dumps(data))
-        if (control['failure']==name and folder.parent.name=='equivalence'
+        if (control['failure']==name and folder.name=='equivalence'
                 or control['failure']=='simulate' and folder.parent.name=='training'):
             result.update(status='fail',returncode=1)
         return result
