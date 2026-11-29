@@ -55,3 +55,22 @@ raw externally emitted outputs, optimizer-only wall/CPU/RSS. No physical
 throughput, power, global SOTA or broad generalization claim. ROVER, official
 EPFL and vendor tools remain unexecuted. Any incomplete or absent cell makes
 the aggregate red, not an automatic win. Retain all negative outcomes.
+
+## Completed result (merged)
+
+Exact head 181aa3e2cad40e48d01d0bf511984974a1e41ee4,
+[run 46294464985](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46294464985):
+35/35 jobs, 32/32 cells, 894 unique route records, 13/13 repository workflows.
+[Scoreboard](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46294464985/artifacts/15324421691)
+SHA256 08dca1067c60d820a7962a2a667ac50bb8ccc7814a1759b9b7844d7ae22de919.
+
+| Hybrid versus | Wins | Losses | Equal | Tradeoffs |
+|---|---:|---:|---:|---:|
+| Yosys default | 13 | 1 | 14 | 4 |
+| Yosys RTL | 13 | 2 | 14 | 3 |
+| Berkeley ABC | 13 | 0 | 14 | 5 |
+| ABC resynthesis | 12 | 1 | 14 | 5 |
+| Aether BFS | 3 | 0 | 29 | 0 |
+
+Merged in 7713dd78bcd684ff096c38cb15c5cf742c2c988f. Retain the timing
+losses and resource tradeoffs; no production promotion.
