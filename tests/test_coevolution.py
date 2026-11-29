@@ -106,8 +106,14 @@ def staged(monkeypatch):
             data=json.loads(file.read_text())
             logic='ICESTORM_LC' if (folder/'pins.pcf').exists() else 'LUT4'
             data['utilization'][logic]['used']=1
-            if control['failure']=='holdout-regression' and folder.parent.name=='holdout':
+            if control['failure'] in ('holdout-regression','holdout-overcap') and folder.parent.name=='holdout':
                 data['utilization'][logic]['used']=3
+            file.write_text(json.dumps(data))
+        if name=='route' and control['failure']=='training-overcap' and folder.parent.name=='training':
+            file=folder/'timing.json'
+            data=json.loads(file.read_text())
+            logic='ICESTORM_LC' if (folder/'pins.pcf').exists() else 'LUT4'
+            data['utilization'][logic]['used']=3
             file.write_text(json.dumps(data))
         if (control['failure']==name and folder.name=='equivalence'
                 or control['failure']==name and name in ('compile','simulate') and folder.parent.name=='training'):
@@ -117,9 +123,9 @@ def staged(monkeypatch):
     return calls,control
 
 
-def build_round(tmp_path,staged,index=1,*,promote=True,fail=None):
+def build_round(tmp_path,staged,index=1,*,promote=True,fail=None,raw_config=None):
     calls,control=staged
-    p=raw(index)
+    p=raw(index) if raw_config is None else raw_config
     binding,_,core,_,_,incumbent=co.contract(p)
     q,_=co.policy(SETTINGS,p)
     candidates,_,_=co.candidate_bank(core,incumbent,q)
@@ -279,3 +285,154 @@ def test_replay_missing_stage_and_bad_mapping_lineage(tmp_path,staged):
     campaign.write_json(folder/winner/'training'/str(trial['seed'])/'report.json',trial)
     with pytest.raises(ValueError,match='mapping reuse'):
         replay.verify_report(p,SETTINGS,folder,r,key)
+
+
+def test_candidate_diversity_fills_remaining_slots(monkeypatch):
+    _,_,core,_,_,incumbent=co.contract(raw(0))
+    recipes=evolution.extended_recipes
+    def only_constant(c):
+        return (r for r in recipes(c) if r[1]=='constant_signed_digit')
+    monkeypatch.setattr(evolution,'extended_recipes',only_constant)
+    bank,lineage,_=co.candidate_bank(core,incumbent,SETTINGS)
+    assert len(bank)>=3
+    assert {lineage[k]['rule'] for k in bank}=={'incumbent','constant_signed_digit'}
+
+
+@pytest.mark.parametrize('fault',['training-overcap','holdout-overcap'])
+def test_exact_resource_limit(tmp_path,staged,fault):
+    p=raw(1)
+    p['max_logic_cells']=2
+    p,r,seal,db,key=build_round(tmp_path,staged,raw_config=p,fail=fault)
+    assert r['verdict']=='qualification_failed' and r['deployment'] is None
+    if fault=='training-overcap':
+        assert r['training_choice'] is None and not r['holdout']
+    else:
+        assert r['training_choice']!=r['baseline'] and r['holdout']
+    assert replay.sealed(db,seal)[0]['verdict']=='qualification_failed'
+
+
+def test_parent_campaign_faults(tmp_path,staged):
+    import shutil
+    from host import laboratory
+    p=raw(1)
+    db=tmp_path/'db'
+    plan=laboratory.single_plan('partition',p)
+    report,key=campaign.run(plan,tmp_path/'parent',db,execute=True)
+    for fault in ('wrong-job','wrong-digest','wrong-status','outside-path'):
+        folder=tmp_path/fault
+        shutil.copytree(tmp_path/'parent',folder)
+        forged=copy.deepcopy(report)
+        row=forged['jobs'][0]
+        if fault=='wrong-job': row['id']='other'
+        elif fault=='wrong-digest': row['report_sha256']='bad'
+        elif fault=='wrong-status': row['status']='fail'
+        else:
+            row['report']=str(tmp_path/'parent'/row['report'])
+        campaign.write_json(folder/'report.json',forged)
+        bad=Ledger(db).record('campaign',folder)
+        with pytest.raises(ValueError):
+            co.sealed_parent(Ledger(db),bad,p)
+
+
+@pytest.mark.parametrize('fault',['proof-drift','parent-drift','overspend','seal-drift'])
+def test_worker_fail_closed(tmp_path,staged,monkeypatch,fault):
+    p=raw(1)
+    db=tmp_path/'db'
+    parent,key=partition.build(p,tmp_path/'parent',db,execute=True)
+    assert parent['status']=='pass'
+    original=board.stage
+    if fault in ('proof-drift','parent-drift'):
+        def stage(folder,name,args,timeout):
+            result=original(folder,name,args,timeout)
+            if name=='composition' and fault=='proof-drift':
+                (folder/'composition.sv').write_text('changed')
+            if name=='equivalence' and fault=='parent-drift':
+                (tmp_path/'parent'/'unexpected').write_text('changed')
+            return result
+        monkeypatch.setattr(board,'stage',stage)
+    elif fault=='overspend':
+        original_evaluate=co.routed.evaluate
+        def over(*args,**kwargs):
+            result=original_evaluate(*args,**kwargs)
+            if args[2].name=='training':
+                result['trials']+=result['trials']
+            return result
+        monkeypatch.setattr(co.routed,'evaluate',over)
+    else:
+        original_record=Ledger.record
+        def record(self,kind,folder):
+            result=original_record(self,kind,folder)
+            if kind=='coevolution':
+                with (folder/'report.json').open('ab') as stream:
+                    stream.write(b' ')
+            return result
+        monkeypatch.setattr(Ledger,'record',record)
+    match={'proof-drift':'proof changed','parent-drift':'parent evidence changed',
+           'overspend':'route bound','seal-drift':'seal failed'}[fault]
+    with pytest.raises(ValueError,match=match):
+        co.run(p,SETTINGS,tmp_path/'replacement',db,key)
+
+
+def test_runtime_image_changed_after_replay(tmp_path,staged,monkeypatch):
+    p,r,seal,db,key=build_round(tmp_path,staged)
+    original=replay.sealed
+    def read_then_change(*args):
+        report,folder=original(*args)
+        (folder/report['deployment']['image']).write_bytes(b'changed')
+        return report,folder
+    monkeypatch.setattr(replay,'sealed',read_then_change)
+    with pytest.raises(ValueError,match='bitstream mismatch'):
+        co.Session(db,seal,lambda *args:0)
+
+
+def test_simulation_without_compile(tmp_path,staged):
+    p,r,seal,db,key=build_round(tmp_path,staged,fail='compile')
+    r['training'][r['baseline']]['stages']['simulate']={'status':'pass'}
+    with pytest.raises(ValueError,match='simulation without compilation'):
+        replay.verify_report(p,SETTINGS,tmp_path/'replacement',r,key)
+
+
+def test_native_capacity_and_extra_slots(tmp_path,staged):
+    p,r,seal,db,key=build_round(tmp_path,staged)
+    folder=tmp_path/'replacement'
+    k=r['promoted']
+    (folder/'unexpected').mkdir()
+    with pytest.raises(ValueError,match='evidence mismatch'):
+        replay.verify_report(p,SETTINGS,folder,r,key)
+    (folder/'unexpected').rmdir()
+    trial=r['training'][k]['trials'][1]
+    path=folder/k/'training'/str(trial['seed'])
+    trial['timing']['utilization']['ICESTORM_LC']['available']+=1
+    campaign.write_json(path/'timing.json',trial['timing'])
+    campaign.write_json(path/'report.json',trial)
+    with pytest.raises(ValueError,match='native capacity'):
+        replay.verify_report(p,SETTINGS,folder,r,key)
+
+
+@pytest.mark.parametrize('failure',['composition','simulate'])
+def test_parent_proof_or_uart_failed(tmp_path,staged,monkeypatch,failure):
+    p=raw(1)
+    original=board.stage
+    def stage(folder,name,args,timeout):
+        result=original(folder,name,args,timeout)
+        if name==failure:
+            result.update(status='fail',returncode=1)
+        return result
+    monkeypatch.setattr(board,'stage',stage)
+    parent,key=partition.build(p,tmp_path/'parent',tmp_path/'db',execute=True)
+    assert parent['status']=='fail'
+    with pytest.raises(ValueError,match='parent .* failed'):
+        replay.parent_evidence(parent,tmp_path/'parent',p)
+
+
+def test_failed_replacement_campaign_refuses_session(tmp_path,staged):
+    from host import laboratory
+    p=raw(1)
+    db=tmp_path/'db'
+    parent,key=campaign.run(laboratory.single_plan('partition',p),tmp_path/'parent',db,execute=True)
+    params={'partition':p,'policy':SETTINGS,'parent_campaign':key,'timeout':p['timeout']}
+    staged[1]['failure']='equivalence'
+    r,seal=campaign.run(laboratory.single_plan('coevolution',params),tmp_path/'replacement',db,execute=True)
+    assert r['status']=='fail'
+    with pytest.raises(ValueError,match='campaign failed'):
+        replay.sealed(db,seal)

@@ -65,11 +65,14 @@ def evaluate(row, folder, core, candidate, p, seeds, rows, common, ident):
         raise ValueError('simulation without compilation')
     trials = row['trials']
     equal([r['seed'] for r in trials],list(seeds) if simulated else [])
+    equal(sorted(x.name for x in folder.iterdir()),sorted(['verify',*[str(t['seed']) for t in trials]]))
     metrics = []
     first = None
     for seed,trial in zip(seeds,trials):
         route = folder/str(seed)
         equal(json.loads((route/'report.json').read_bytes()),trial)
+        equal(sorted(trial['stages']),['map','pack','route'])
+        equal(trial['qualified'],all(s['status']=='pass' for s in trial['stages'].values()))
         m = portable.validate_trial(trial,route,p['board'],routed.TARGET,seed,src)
         if m is not None:
             for name in ('map','route','pack'):
@@ -155,6 +158,7 @@ def verify_report(raw, settings, folder, report, parent_key):
     equal(set_as_list(training),set_as_list(candidates))
     equal(set_as_list(proofs),set_as_list(candidates))
     equal(set_as_list(report['identities']),set_as_list(candidates))
+    equal(sorted(x.name for x in folder.iterdir()),sorted(['report.json','frozen.json',*candidates]))
     for key,candidate in candidates.items():
         co.check_interface(core,candidate)
         path=folder/key
@@ -188,6 +192,11 @@ def verify_report(raw, settings, folder, report, parent_key):
         common,ident=routed.common_sources(core if key==baseline else candidate,p['board'])
         evaluate(holdout[key],folder/key/'holdout',core,candidate,p,q['holdout_seeds'],
                  co.projected(base,core,hold),common,ident)
+    for key in candidates:
+        expected={'equivalence'}
+        if 'stages' in training[key]: expected.add('training')
+        if key in holdout: expected.add('holdout')
+        equal(sorted(x.name for x in (folder/key).iterdir() if x.is_dir()),sorted(expected))
     ready=choice is not None and all(co.within(r,p) for r in holdout.values())
     promoted=choice if ready and choice!=baseline and routed.dominates(holdout[choice],holdout[baseline]) else None
     equal(report['promoted'],promoted)

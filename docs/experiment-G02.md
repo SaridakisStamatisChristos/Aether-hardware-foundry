@@ -73,3 +73,24 @@ deployment and observed route count. Report raw holdout resource and Fmax
 metrics, including negative outcomes. No automatic programming is allowed.
 Positive optimization is not an integrity gate; a confirmed improvement is
 required before a replacement runtime session can be opened.
+
+
+### Independent G02-A archive audit
+
+The original artifact was downloaded and independently inspected. All 25
+qualified route records (including the digitally qualified but resource-budget
+rejected parent), 19 SAT success logs and 14 UART success logs matched the
+recorded source, timing, mapping and bitstream evidence. An independent
+fixed-width interpreter exhaustively evaluated all eight recorded typed
+candidate IRs over 67,371,008 candidate-input combinations with zero
+mismatches. This is supplementary to the original all-input RTL SAT proofs.
+
+The strict iCE40 cone is a*b+a*c, with a,b,c packed in that order; the
+unchanged residual XORs the cone output with d+3. The selected candidate is
+5a9e9eaed22a7273d6ec2181f1d9fc226267d88dd14f67d9bb5d45f85b23cf4c
+(rule factor). On holdout seed 149, the actual optimized incumbent was
+36.39407730102539 MHz and 755 ICESTORM_LC; the replacement was
+37.51500701904297 MHz and 678 ICESTORM_LC (+3.08% Fmax, -10.20% LC).
+All other native resource dimensions remained equal. The modeled batch
+cost stayed 252478729 ns. The Gowin baseline held at 73.36756896972656 MHz,
+588 LUT4, 338 DFF and 2 MULT9X9, with no confirmed replacement.
