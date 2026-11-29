@@ -62,7 +62,7 @@ The loop is bounded by the selected campaign and policy; it is not unrestricted 
 
 ### Example: four multipliers become one
 
-The ongoing [G04 experiment (PR #22)](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/pull/22) demonstrates direct algebraic factorization for the unsigned modular expression `a*b+d*c+a*c+d*b`. Distributivity gives `(a+d)*(b+c)` with identical fixed-width results. The new direct rule is **experimental, not part of merged v3.1**.
+The merged [G04 research experiment (PR #22)](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/pull/22) demonstrates direct algebraic factorization for the unsigned modular expression `a*b+d*c+a*c+d*b`. Distributivity gives `(a+d)*(b+c)` with identical fixed-width results. The new direct rule is **experimental, not enabled in the production v3.1 engine**.
 
 ```mermaid
 flowchart LR
@@ -299,9 +299,9 @@ The full Gowin workload established no further confirmed improvement; CPU-only a
 
 [Experiment specification](docs/experiment-G02.md) · [actual G02-A/B run](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46230628299).
 
-### 6. G03/G04 — experimental results outside the merged release
+### 6. G03/G04 — merged research experiments
 
-The following are recorded research results from [draft PR #22](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/pull/22), not deployed production features. G03 compared breadth-first versus best-first search on four workloads: both retained the same effective design in all four, confirming two improvements each. The simpler existing breadth-first strategy remains the production default.
+The following are recorded research results from [merged PR #22](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/pull/22), not deployed production features. G03 compared breadth-first versus best-first search on four workloads: both retained the same effective design in all four, confirming two improvements each. The simpler existing breadth-first strategy remains the production default.
 
 ```mermaid
 xychart-beta
@@ -505,9 +505,9 @@ Some historical guides retain the evidence boundaries of their original release.
 | v2.5 — hardware/software partitioning | Integrated |
 | v3.0 — autonomous laboratory | Digitally qualified and merged |
 | **v3.1 — closed-loop cone co-evolution** | **Digitally qualified and merged** |
-| G03/G04 — search and direct factorization | Experimental results; PR #22 not merged |
+| G03/G04 — search and direct factorization | Merged research code; production engine unchanged |
 
-Current priorities are stronger core optimization algorithms, representative competitive benchmarks and physical board acceptance. Expand architecture only when an experiment exposes a concrete need.
+[G05](docs/experiment-G05.md) investigates a single reserved direct-factorization candidate under existing search ceilings. Current priorities are stronger core optimization algorithms, representative competitive benchmarks and physical board acceptance. Expand architecture only when an experiment exposes a concrete need.
 
 ## Current boundaries
 

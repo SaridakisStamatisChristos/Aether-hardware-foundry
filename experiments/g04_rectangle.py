@@ -137,18 +137,22 @@ def compare(arms,holdout):
     return 'rectangle_dominates' if result=='best_first_dominates' else result
 
 
-def run(case,out):
-    raw,mode=configuration(case)
+def run(case,out,*,configuration_fn=configuration,policy=POLICY,banks_fn=banks,
+        comparison_fn=compare,direct_arm='rectangle',require_direct=True,extra_scripts=()):
+    raw,mode=configuration_fn(case)
     p,_=partition.config(raw)
     binding,base,core,residual,hole,incumbent=co.contract(p)
     assert binding['placement']['mode']==mode
-    q,bound=co.policy(POLICY,p)
+    q,bound=co.policy(policy,p)
     baseline=binding['incumbent']
     train,hold=co.corpora(base,core,p,q)
     tr,ho=co.projected(base,core,train),co.projected(base,core,hold)
     assert {v['packed'] for v in tr}.isdisjoint(v['packed'] for v in ho)
-    methods=banks(core,incumbent,q)
-    assert len(methods['rectangle'][0])>1
+    methods=banks_fn(core,incumbent,q)
+    direct_keys={k for k in methods[direct_arm][0] if
+                 methods[direct_arm][1][k]['rule']=='rectangle_factor'}
+    if require_direct:
+        assert direct_keys
     union={}
     for candidates,_,_ in methods.values():
         for key,candidate in candidates.items():
@@ -158,10 +162,9 @@ def run(case,out):
     out.mkdir(parents=True,exist_ok=False)
     sources,tools=campaign.source_manifest(),recovery.tool_identity(True)
     scripts={name:routed.sha((ROOT/name).read_bytes()) for name in
-             ('experiments/g03_search.py','experiments/g04_rectangle.py','experiments/g04_wordproof.py')}
+             ('experiments/g03_search.py','experiments/g04_rectangle.py','experiments/g04_wordproof.py',*extra_scripts)}
     common,ident=routed.common_sources(core,p['board'])
     solver=wordproof.identity()
-    direct_keys=set(methods['rectangle'][0])-{baseline}
     report={'case':case,'binding':binding,'policy':q,'baseline':baseline,
             'scripts':scripts,'sources':sources,'toolchain':tools,'word_solver':solver,
             'fixed_wrapper_sha256':{k:routed.sha(v) for k,v in common.items()},
@@ -172,7 +175,7 @@ def run(case,out):
     campaign.write_json(out/'preregistered-bank.json',report)
     # Real negative controls for BOTH exact HDL miter forms, before any routing.
     # This candidate differs by one modulo 2**width on every input.
-    exemplar=union[sorted(direct_keys)[0]]
+    exemplar=union[sorted(direct_keys)[0] if direct_keys else baseline]
     nodes=exemplar.nodes+(Node('const',(1,)),Node('+',(exemplar.output,len(exemplar.nodes))))
     wrong=validate(Circuit(exemplar.width,exemplar.inputs,nodes,len(nodes)-1))
     negative=out/'negative-control'
@@ -240,7 +243,7 @@ def run(case,out):
     assert campaign.canonical(tools)==campaign.canonical(recovery.tool_identity(True))
     assert scripts=={name:routed.sha((ROOT/name).read_bytes()) for name in scripts}
     report.update(proofs=proofs,training=training,holdout=holdout,arms=arms,
-                  comparison=compare(arms,holdout),observed_unique_trials=observed,
+                  comparison=comparison_fn(arms,holdout),observed_unique_trials=observed,
                   logical_bound_per_arm=bound,baseline_holdout=holdout[baseline]['measurement'],
                   physical_validation='not_run',deployment_authorized=False)
     campaign.write_json(out/'summary.json',report)
