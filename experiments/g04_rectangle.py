@@ -4,9 +4,10 @@ from dataclasses import asdict
 import json
 from pathlib import Path
 
-from experiments import g03_search as g03
+from experiments import g03_search as g03, g04_wordproof as wordproof
 from host import board, campaign, coevolution as co, coevolution_replay as replay
 from host import evolution, foundry, partition, recovery, routed_evolution as routed
+from host.circuit import Circuit, Node
 from host.ir import validate
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -157,25 +158,57 @@ def run(case,out):
     out.mkdir(parents=True,exist_ok=False)
     sources,tools=campaign.source_manifest(),recovery.tool_identity(True)
     scripts={name:routed.sha((ROOT/name).read_bytes()) for name in
-             ('experiments/g03_search.py','experiments/g04_rectangle.py')}
+             ('experiments/g03_search.py','experiments/g04_rectangle.py','experiments/g04_wordproof.py')}
     common,ident=routed.common_sources(core,p['board'])
+    solver=wordproof.identity()
+    direct_keys=set(methods['rectangle'][0])-{baseline}
     report={'case':case,'binding':binding,'policy':q,'baseline':baseline,
-            'scripts':scripts,'sources':sources,'toolchain':tools,
+            'scripts':scripts,'sources':sources,'toolchain':tools,'word_solver':solver,
             'fixed_wrapper_sha256':{k:routed.sha(v) for k,v in common.items()},
             'wrapper_identity':ident,'train_vectors':train,'holdout_vectors':hold,
             'candidate_ir':{k:asdict(c) for k,c in union.items()},
             'banks':{n:{'candidates':list(cs),'lineage':ls,'attempts':a}
                      for n,(cs,ls,a) in methods.items()}}
     campaign.write_json(out/'preregistered-bank.json',report)
+    # Real negative controls for BOTH exact HDL miter forms, before any routing.
+    # This candidate differs by one modulo 2**width on every input.
+    exemplar=union[sorted(direct_keys)[0]]
+    nodes=exemplar.nodes+(Node('const',(1,)),Node('+',(exemplar.output,len(exemplar.nodes))))
+    wrong=validate(Circuit(exemplar.width,exemplar.inputs,nodes,len(nodes)-1))
+    negative=out/'negative-control'
+    negative.mkdir()
+    controls={}
+    for name,source in (
+        ('cone',foundry.miter(core,wrong).encode()),
+        ('composition',partition.composed_miter(base,wrong,residual,hole).encode()),
+    ):
+        proof=wordproof.prove(source,negative/name,p['timeout'],solver)
+        assert proof['result']=='sat',('negative-control did not produce SAT',name)
+        assert not wordproof.verify(proof,source,negative/name,solver)
+        controls[name]=proof
+    report['negative_controls']=controls
+    campaign.write_json(out/'negative-control.json',controls)
     proofs={}; training={}; holdout={}
     for k,c in union.items():
         folder=out/k
         folder.mkdir()
-        proof=routed.verify_core(core,c,folder/'equivalence',True,p['timeout'])
-        composition=co.composition(base,c,residual,hole,folder,p['timeout'])
-        proofs[k]={'cone':proof,'composition':composition}
-        assert replay.sat(proof['stage'],folder/'equivalence','equivalence','miter.sv')
-        assert replay.composition(composition,folder,base,c,residual,hole)
+        if k in direct_keys:
+            # Same original full-width miters, different proof backend.
+            # No conditions on inputs and no replacement of proof by sampling.
+            cone_src=foundry.miter(core,c).encode()
+            composition_src=partition.composed_miter(base,c,residual,hole).encode()
+            proof=wordproof.prove(cone_src,folder/'equivalence-word',p['timeout'],solver)
+            assert wordproof.verify(proof,cone_src,folder/'equivalence-word',solver),('cone proof',k)
+            composition=wordproof.prove(composition_src,folder/'composition-word',p['timeout'],solver)
+            assert wordproof.verify(composition,composition_src,folder/'composition-word',solver),('composition proof',k)
+            proofs[k]={'backend':'yosys-z3-word','cone':proof,'composition':composition}
+            print(case,'word proofs UNSAT',k[:12],flush=True)
+        else:
+            proof=routed.verify_core(core,c,folder/'equivalence',True,p['timeout'])
+            composition=co.composition(base,c,residual,hole,folder,p['timeout'])
+            proofs[k]={'backend':'yosys-minisat','cone':proof,'composition':composition}
+            assert replay.sat(proof['stage'],folder/'equivalence','equivalence','miter.sv')
+            assert replay.composition(composition,folder,base,c,residual,hole)
         partition.verify_software(base,c,residual,hole,train)
         training[k]=routed.evaluate(core,c,folder/'training',p,q['training_seeds'],tr,common,ident,True)
         replay.evaluate(training[k],folder/'training',core,c,p,q['training_seeds'],tr,common,ident)
@@ -203,6 +236,7 @@ def run(case,out):
     observed=sum(len(r['trials']) for r in [*training.values(),*holdout.values()])
     assert observed<=sum(a['logical_routes'] for a in arms.values())<=24
     assert sources==campaign.source_manifest()
+    assert solver==wordproof.identity()
     assert campaign.canonical(tools)==campaign.canonical(recovery.tool_identity(True))
     assert scripts=={name:routed.sha((ROOT/name).read_bytes()) for name in scripts}
     report.update(proofs=proofs,training=training,holdout=holdout,arms=arms,

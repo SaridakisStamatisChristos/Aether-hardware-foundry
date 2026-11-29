@@ -64,3 +64,30 @@ Shared designs are routed once, logically charged to each arm.
 This experiment tests a narrow algebraic mechanism, not broad superiority.
 There is no production integration or new runtime architecture. Negative
 results are valid. No physical deployment, no SOTA claim.
+
+## Proof repair after initial execution
+
+Initial run [46258139065](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46258139065)
+passed exhaustive contracts and the first four candidates on each family.
+Both exact direct-factor miters (cone and composition) exhausted the
+600-second MiniSAT timeout, with no counterexample. Preserve the partial
+archives [iCE40](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46258139065/artifacts/15309647286)
+and [Gowin](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46258139065/artifacts/15309327989).
+This is a proof backend limitation, not an accepted equivalence result.
+
+Repair only the experiment's proof backend for rectangle-derived candidates.
+The exact original cone and full-composition Verilog miters are independently
+elaborated by Yosys (flatten, opt, check -assert, write_smt2 -wires).
+The resulting bit-vector formula is given to Z3 with sum-of-monomials
+simplification and SMT solving. Assert mismatch on an arbitrary state;
+require the literal UNSAT result. No input assumptions, sampling, reduced
+width, or substitution of an algebraic sketch for a proof. SAT, unknown,
+timeout and tool failure remain nonqualifying. The ordinary BFS candidates
+retain the original MiniSAT path. Preserve the elaborated SMT, exact query,
+solver logs, solver binary hash/version, original miter hash and check them
+on read-only replay. Negative controls add one to the replacement output
+and require SAT for both exact full-width miter forms before routing.
+No search policy, candidate, workload, route budget, seed, resource
+ceiling or Pareto rule changes. No production code changes. This is a
+different trusted formal checker for the same all-input obligation; not a
+claim that the original MiniSAT run succeeded.

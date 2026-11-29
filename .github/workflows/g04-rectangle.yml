@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'experiments/g04_rectangle.py'
+      - 'experiments/g04_wordproof.py'
       - 'experiments/test_g04_rectangle.py'
       - 'experiments/g03_search.py'
       - '.github/workflows/g04-rectangle.yml'
@@ -37,6 +38,7 @@ jobs:
         shell: bash
         run: |
           source "$RUNNER_TEMP/oss-cad-suite/environment"
+          z3 -version
           /usr/bin/python3 -m experiments.g04_rectangle "${{ matrix.case }}"
       - uses: actions/upload-artifact@v4
         if: always()
