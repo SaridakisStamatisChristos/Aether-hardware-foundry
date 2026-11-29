@@ -49,3 +49,24 @@ polynomial bank candidates get real exhaustive proof in preflight in
 addition to the existing per-cell qualification. No production changes.
 No physical speedup, power, official EPFL, ROVER or global SOTA claim.
 A failed/missing cell remains red; no selection after holdout.
+
+## Completed evidence (merged)
+
+[Run 46303877699](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46303877699):
+27/27 jobs and 24/24 cells qualified, all 14 PR-head workflows green.
+[Scoreboard](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46303877699/artifacts/15327004572)
+SHA-256 bd7d7dfa562aa856159df788851a56b3c540948444c732f1070b0439260e910b.
+[Proof preflight](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46303877699/artifacts/15327366740).
+
+| Polynomial guard versus | Wins | Losses | Equal | Tradeoffs |
+|---|---:|---:|---:|---:|
+| Yosys default | 16 | 0 | 8 | 0 |
+| Berkeley ABC | 16 | 2 | 6 | 0 |
+| ABC resynthesis | 15 | 2 | 6 | 1 |
+| Hybrid guard | 7 | 2 | 15 | 0 |
+| Polynomial unguarded | 0 | 0 | 22 | 2 |
+
+Aggregate mixes four diagnostic and eight fresh workloads; it is not an
+independent generated-corpus result. The guarded polynomial arm is fixed
+as the G08 primary arm; G08 retains all arms and tests new expressions
+without tuning the existing algorithms.
