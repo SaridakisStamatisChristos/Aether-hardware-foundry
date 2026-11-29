@@ -37,7 +37,7 @@ class Ledger:
             with db: yield db
         finally: db.close()
     def record(self,kind,folder):
-        if kind not in ('evolution','expression','benchmark','explore','deploy','campaign','lineage','partition','laboratory'): raise ValueError('unknown experiment kind')
+        if kind not in ('evolution','expression','benchmark','explore','deploy','campaign','lineage','partition','laboratory','coevolution'): raise ValueError('unknown experiment kind')
         folder=Path(folder)
         if folder.is_symlink(): raise ValueError('symlink experiment root')
         folder=folder.resolve()
