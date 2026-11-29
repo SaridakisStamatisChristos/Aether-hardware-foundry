@@ -71,6 +71,8 @@ class Profile:
     script_paths: tuple
     external_scripts: dict
     exhaustive_first: tuple
+    bank_factory: object = None
+    guarded_arms: tuple = ()
 
 
 G05=Profile('G05',CASES,ARMS,EXTERNAL,TRAIN,HOLD,VECTOR_SEEDS,SEARCH_SEED,
@@ -131,6 +133,8 @@ def q(budget,profile=G05):
 
 
 def aether_bank(base,arm,profile=G05):
+    if profile.bank_factory is not None and arm not in ('aether-bfs','aether-hybrid'):
+        return profile.bank_factory(base,arm,profile)
     incumbent=optimize(base)
     baseline=digest_rtl(base.verilog())
     selected={baseline:base}
@@ -241,13 +245,28 @@ def banks(case,base,out,profile=G05):
     return union,arms,baseline
 
 
-def choose(arm,training,baseline):
+def choose(arm,training,baseline,guarded=False):
     # Pre-registered common selection policy: require the complete bank.
     # An external output is also evaluated separately even when not selected.
     keys=arm['keys']
     if not keys or any(not training[k]['qualified'] for k in keys):
         return None
-    _,choice=routed.select({k:training[k] for k in keys},baseline)
+    bank={k:training[k] for k in keys}
+    if guarded:
+        # Fixed 1% minimum-Fmax margin plus paired-seed nonregression.
+        # All original correctness and native Pareto gates remain mandatory.
+        ref=bank[baseline]
+        def fmax(trial):
+            return min(c['achieved'] for c in trial['timing']['fmax'].values())
+        ref_seeds={t['seed']:fmax(t) for t in ref['trials']}
+        def admissible(row):
+            seeds={t['seed']:fmax(t) for t in row['trials']}
+            if seeds.keys()!=ref_seeds.keys() or not seeds:
+                raise ValueError('incomparable training seeds')
+            return (row['measurement']['min_fmax_mhz']>=1.01*ref['measurement']['min_fmax_mhz']
+                    and all(seeds[k]>=v for k,v in ref_seeds.items()))
+        bank={k:r for k,r in bank.items() if k==baseline or admissible(r)}
+    _,choice=routed.select(bank,baseline)
     return choice
 
 
@@ -290,6 +309,7 @@ def run(case,board_id,out,profile=G05):
     manifest={'profile':profile.name,'case':case,'board':board_id,'expression':profile.cases[case][1],
               'width':base.width,'inputs':base.inputs,'baseline':baseline,
               'training_seeds':profile.train,'holdout_seeds':profile.hold,
+              'guarded_arms':profile.guarded_arms,
               'train_vectors':train,'holdout_vectors':hold,'tools':toolchain,
               'word_solver':solver,'exhaustive_compiler':compiler,'source_manifest':sources,'scripts':scripts,
               'wrapper':{n:routed.sha(d) for n,d in common.items()},
@@ -351,7 +371,8 @@ def run(case,board_id,out,profile=G05):
             training[key]=measured_route(base,candidate,folder/'training',p,profile.train,train,common,identity)
         campaign.write_json(folder/'training-result.json',training[key])
         print(case,board_id,'training',key[:12],(evidence['exhaustive'] or evidence['word'])['result'],training[key]['measurement'],flush=True)
-    frozen={name:choose(arm,training,baseline) for name,arm in arms.items()}
+    frozen={name:choose(arm,training,baseline,name in profile.guarded_arms)
+            for name,arm in arms.items()}
     campaign.write_json(out/'frozen.json',frozen)
     # External emitted outputs are measured even if training rejected them.
     keys={baseline}|{k for k in frozen.values() if k is not None}

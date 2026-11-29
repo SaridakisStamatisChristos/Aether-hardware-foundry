@@ -357,6 +357,17 @@ FPGA synthesis and routing tools; no universal or physical speedup claim.
 The production search default is unchanged. G06 extends this research to
 a fresh corpus and an alternate ABC optimization recipe.
 
+### 8. G06 — fresh competitive generalization
+
+[32/32 cells qualified](docs/experiment-G06.md), 894 unique route records.
+Hybrid vs Yosys default: 13 wins, 1 loss, 14 ties, 4 tradeoffs;
+vs Berkeley ABC: 13 wins, 0 losses, 14 ties, 5 tradeoffs;
+vs extended ABC: 12 wins, 1 loss, 14 ties, 5 tradeoffs.
+The hybrid beat BFS in three cells and tied in 29. Timing losses and
+area/timing tradeoffs motivate G07's bounded polynomial and guard ablation.
+[Verified scoreboard](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46294464985/artifacts/15324421691).
+No universal performance claim.
+
 ## Quick start
 
 ### 1. Run the software reference model
@@ -536,7 +547,8 @@ Some historical guides retain the evidence boundaries of their original release.
 | **v3.1 — closed-loop cone co-evolution** | **Digitally qualified and merged** |
 | G03/G04 — search and direct factorization | Experiments merged; production defaults unchanged |
 | G05 — competitive FPGA benchmark | Merged; 24/24 cells qualified |
-| G06 — fresh generalization | Experimental campaign |
+| G06 — fresh generalization | Merged; 32/32 cells qualified |
+| G07 — polynomial and robust selection | Experimental campaign |
 
 Current priorities are stronger core optimization algorithms, representative competitive benchmarks and physical board acceptance. Expand architecture only when an experiment exposes a concrete need.
 
