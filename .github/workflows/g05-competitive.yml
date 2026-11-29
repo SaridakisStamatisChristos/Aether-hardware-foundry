@@ -4,6 +4,7 @@ on:
     paths:
       - 'experiments/g05_competitive.py'
       - 'experiments/g05_report.py'
+      - 'experiments/g05_exhaustive.py'
       - 'experiments/test_g05_competitive.py'
       - '.github/workflows/g05-competitive.yml'
   workflow_dispatch:

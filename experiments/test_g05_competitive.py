@@ -1,7 +1,11 @@
 import itertools
 import unittest
+import copy
+from pathlib import Path
+import subprocess
+import tempfile
 
-from experiments import g05_competitive as g
+from experiments import g05_competitive as g, g05_exhaustive as ex
 from host import evolution
 from host.circuit import compile_expression
 
@@ -54,6 +58,82 @@ class BenchmarkTests(unittest.TestCase):
         self.assertTrue(set(g.TRAIN).isdisjoint(g.HOLD))
         self.assertEqual(len(g.CASES)*len(g.BOARDS),24)
         self.assertEqual(len(g.ARMS),5)
+
+    def test_exact_gate_checker(self):
+        def gate(op,inputs,out):
+            return {'type':op,'parameters':{},
+                    'port_directions':{**{p:'input' for p in inputs},'Y':'output'},
+                    'connections':{**{p:[b] for p,b in inputs.items()},'Y':[out]}}
+        # Mismatch on exactly one of 2**24 input assignments: all bits high.
+        # A sampled checker or incomplete high-word traversal would miss it.
+        ports={'in_a':{'direction':'input','bits':list(range(2,26))},
+               'mismatch':{'direction':'output','bits':[48]}}
+        cells={}
+        prev=2
+        for i,b in enumerate(range(3,26),start=26):
+            cells[str(i)]=gate('$_AND_',{'A':prev,'B':b},i)
+            prev=i
+        data={'modules':{'miter':{'ports':ports,'cells':cells}}}
+        with tempfile.TemporaryDirectory() as directory:
+            p=Path(directory)
+            def run(d,expected,rc):
+                (p/'check.cpp').write_bytes(ex.generate(d,24,('a',)))
+                subprocess.run(ex.COMPILE,cwd=p,check=True,capture_output=True)
+                r=subprocess.run(ex.EXEC,cwd=p,capture_output=True,timeout=30)
+                self.assertEqual(r.returncode,rc)
+                self.assertEqual(r.stdout,expected)
+            run(data,b'FAIL mismatch at 16777215\n',1)
+            good=copy.deepcopy(data)
+            good['modules']['miter']['ports']['mismatch']['bits']=['0']
+            run(good,b'PASS exhaustive 16777216\n',0)
+            for mutation in ('unknown','undriven','duplicate','cycle','state','wrong-port'):
+                bad=copy.deepcopy(data); mod=bad['modules']['miter']
+                if mutation=='unknown':
+                    mod['cells']['26']['connections']['A']=['x']
+                elif mutation=='undriven':
+                    mod['cells']['26']['connections']['A']=[9999]
+                elif mutation=='duplicate':
+                    mod['cells']['27']['connections']['Y']=[26]
+                elif mutation=='cycle':
+                    mod['cells']['26']['connections']['A']=[48]
+                elif mutation=='state':
+                    mod['cells']['26']['type']='$_DFF_P_'
+                else:
+                    mod['ports']['in_a']['direction']='output'
+                with self.subTest(mutation=mutation),self.assertRaises(ValueError):
+                    ex.generate(bad,24,('a',))
+        with self.assertRaises(ValueError):
+            ex.generate(data,25,('a',))
+
+    def test_all_gate_semantics(self):
+        # Exhaust the small truth tables of every admitted primitive.
+        import itertools
+        for op,(pins,expr) in ex.OPS.items():
+            n=len(pins)
+            ports={'in_a':{'direction':'input','bits':list(range(2,2+n))},
+                   'mismatch':{'direction':'output','bits':[9]}}
+            cell={'type':op,'parameters':{},
+                  'port_directions':{**{p:'input' for p in pins},'Y':'output'},
+                  'connections':{**{p:[2+i] for i,p in enumerate(pins)},'Y':[9]}}
+            data={'modules':{'miter':{'ports':ports,'cells':{'g':cell}}}}
+            # Check every assignment separately via the generated all-input
+            # checker with a constant mask on the output comparison.
+            # The first mismatch is independently obtained from truth values.
+            def truth(v):
+                a=v[0]; b=v[1] if n>1 else 0
+                return {'$_NOT_':not a,'$_BUF_':a,'$_AND_':a and b,
+                        '$_OR_':a or b,'$_XOR_':a!=b,'$_XNOR_':a==b,
+                        '$_NAND_':not(a and b),'$_NOR_':not(a or b),
+                        '$_ANDNOT_':a and not b,'$_ORNOT_':a or not b,
+                        '$_MUX_': b if n==3 and v[2] else a}[op]
+            first=next(i for i in range(1<<n) if truth([(i>>j)&1 for j in range(n)]))
+            with tempfile.TemporaryDirectory() as directory:
+                p=Path(directory)
+                (p/'check.cpp').write_bytes(ex.generate(data,n,('a',)))
+                subprocess.run(ex.COMPILE,cwd=p,check=True,capture_output=True)
+                r=subprocess.run(ex.EXEC,cwd=p,capture_output=True,timeout=30)
+                self.assertEqual(r.returncode,1)
+                self.assertEqual(r.stdout,f'FAIL mismatch at {first}\n'.encode())
 
 
 if __name__=='__main__':

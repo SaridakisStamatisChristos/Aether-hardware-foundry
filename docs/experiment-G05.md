@@ -100,3 +100,36 @@ Pinned OSS CAD Suite archive and checksum identical to G04. Raw evidence per
 cell and a complete/missing scoreboard are retained. This is an experiment
 only, no modification of existing production algorithms or verification
 gates, no physical measurements and no global SOTA claim.
+
+## Repair 1 — exact finite-domain proof of gate-level candidates
+
+Initial [run 46277685681](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46277685681)
+observed all 24 cells, with 16 fully qualified and eight incomplete.
+The four multiplier-heavy ABC outputs (rectangle, near-rectangle,
+difference, shared-factor) timed out in SMT on both boards. ABC optimization
+itself succeeded. No counterexample was established. Preserve the
+[initial scoreboard](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46277685681/artifacts/15316989331).
+Do not count incomplete ABC arms as Aether wins.
+
+The repair keeps the exact input RTL, optimizers, workload and routing
+policies. Only inconclusive SMT outcomes (timeout or unknown) on domains
+of at most 24 input bits may use a second exact proof backend. SAT and tool
+errors are never overridden. Yosys elaborates the unchanged miter to a
+combinational Boolean netlist. A separately implemented evaluator checks
+every one of the 2^n assignments, 64 at a time, using exact Boolean gate
+semantics. The 24-bit cases require 16,777,216 assignments. No random
+sampling, input assumptions, or reduced widths. The gate checker rejects
+unsupported cells, state, X/Z, ambiguous drivers, undriven nets and cycles.
+Its generated C++ source, compiler identity, binary, netlist, exact miter
+and result are preserved and checked during read-only replay. A successful
+proof is labeled all-input-enumeration, not a successful SMT query.
+
+The first fallback in each cell runs positive and deliberately incorrect
+full-width RTL controls. Unit tests cover the admitted primitive truth
+tables, reject invalid netlists, and require detection of a discrepancy
+only at the final assignment in the full 24-bit domain. Proof fallback
+is bounded by the existing per-stage 180-second timeout. If the second
+backend cannot finish, the cell remains incomplete and CI remains red.
+The additional proof work is outside optimizer-only wall/CPU/RSS metrics.
+This is exhaustive finite-domain equivalence, not a claim that the initial
+Z3 solver completed. Neither benchmark candidates nor held-out seeds change.

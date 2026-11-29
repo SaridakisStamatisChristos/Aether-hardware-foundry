@@ -14,7 +14,7 @@ import subprocess
 import sys
 import time
 
-from experiments import g04_rectangle as rect, g04_wordproof as wordproof
+from experiments import g04_rectangle as rect, g04_wordproof as wordproof, g05_exhaustive as exhaustive
 from host import board, campaign, coevolution as co, coevolution_replay as replay
 from host import evolution, foundry, recovery, routed_evolution as routed
 from host.circuit import compile_expression
@@ -248,10 +248,11 @@ def run(case,board_id,out):
     p={'board':board_id,'timeout':TIMEOUT}
     toolchain=recovery.tool_identity(True)
     solver=wordproof.identity()
+    compiler=exhaustive.compiler_identity()
     sources=campaign.source_manifest()
     scripts={name:routed.sha((ROOT/name).read_bytes()) for name in
              ('experiments/g05_competitive.py','experiments/g04_rectangle.py',
-              'experiments/g04_wordproof.py')}
+              'experiments/g04_wordproof.py','experiments/g05_exhaustive.py')}
     # Exact same wrapper bytes, registered latency, protocol and clock.
     common,identity=routed.common_sources(base,board_id)
     train=routed.vectors(base,VECTOR_SEEDS[0])
@@ -262,7 +263,7 @@ def run(case,board_id,out):
               'width':base.width,'inputs':base.inputs,'baseline':baseline,
               'training_seeds':TRAIN,'holdout_seeds':HOLD,
               'train_vectors':train,'holdout_vectors':hold,'tools':toolchain,
-              'word_solver':solver,'source_manifest':sources,'scripts':scripts,
+              'word_solver':solver,'exhaustive_compiler':compiler,'source_manifest':sources,'scripts':scripts,
               'wrapper':{n:routed.sha(d) for n,d in common.items()},
               'identity':identity,'banks':arms,'candidate_keys':list(union),
               'physical_validation':'not_run'}
@@ -274,6 +275,7 @@ def run(case,board_id,out):
     control=wordproof.prove(control_src,out/'negative-control',TIMEOUT,solver)
     assert control['result']=='sat' and not wordproof.verify(
         control,control_src,out/'negative-control',solver)
+    exhaustive_control=None
     proofs={};training={};holdout={}
     for key,candidate in union.items():
         folder=out/key
@@ -283,10 +285,31 @@ def run(case,board_id,out):
         # Exact emitted RTL, not a reconstruction of its intended algebra.
         proof=wordproof.prove(source,folder/'proof',TIMEOUT,solver)
         good=wordproof.verify(proof,source,folder/'proof',solver)
-        proofs[key]=proof
+        # Exact finite-domain fallback ONLY for inconclusive solver outcomes.
+        # SAT is a counterexample and can never be overridden.
+        evidence={'word':proof,'exhaustive':None,'accepted':good,
+                  'method':'word-smt' if good else None}
+        if not good and proof['result'] in ('timeout','unknown') and base.width*len(base.inputs)<=exhaustive.MAX_BITS:
+            if exhaustive_control is None:
+                exhaustive_control=exhaustive.prove(control_src,out/'negative-exhaustive',
+                                                     base.width,base.inputs,TIMEOUT,compiler)
+                assert exhaustive_control['result']=='counterexample'
+                assert not exhaustive.verify(exhaustive_control,control_src,out/'negative-exhaustive',
+                                             base.width,base.inputs,compiler)
+                # Positive real-tool control checks the exact same enumeration backend.
+                identical=miter(base,base)
+                positive=exhaustive.prove(identical,out/'positive-exhaustive',
+                                          base.width,base.inputs,TIMEOUT,compiler)
+                assert exhaustive.verify(positive,identical,out/'positive-exhaustive',
+                                         base.width,base.inputs,compiler)
+            checked=exhaustive.prove(source,folder/'exhaustive-proof',base.width,base.inputs,TIMEOUT,compiler)
+            good=exhaustive.verify(checked,source,folder/'exhaustive-proof',base.width,base.inputs,compiler)
+            evidence.update(exhaustive=checked,accepted=good,method='all-input-enumeration' if good else None)
+            print(case,board_id,'exact enumeration',key[:12],checked['result'],checked['assignments'],flush=True)
+        proofs[key]=evidence
         if not good:
             training[key]={'qualified':False,'measurement':None,'trials':[],
-                           'reason':'proof_'+proof['result']}
+                           'reason':'proof_'+(evidence['exhaustive'] or proof)['result']}
         else:
             training[key]=measured_route(base,candidate,folder/'training',p,TRAIN,train,common,identity)
         campaign.write_json(folder/'training-result.json',training[key])
@@ -297,9 +320,9 @@ def run(case,board_id,out):
     keys={baseline}|{k for k in frozen.values() if k is not None}
     keys|={a['emitted'] for a in arms.values() if 'emitted' in a}
     for key in sorted(keys):
-        if proofs[key]['result']!='unsat':
+        if not proofs[key]['accepted']:
             holdout[key]={'qualified':False,'measurement':None,'trials':[],
-                          'reason':'proof_'+proofs[key]['result']}
+                          'reason':'proof_'+(proofs[key]['exhaustive'] or proofs[key]['word'])['result']}
             continue
         holdout[key]=measured_route(base,union[key],out/key/'holdout',p,HOLD,hold,common,identity)
     results={}
@@ -323,8 +346,9 @@ def run(case,board_id,out):
     assert sources==campaign.source_manifest()
     assert campaign.canonical(toolchain)==campaign.canonical(recovery.tool_identity(True))
     assert solver==wordproof.identity()
+    assert compiler==exhaustive.compiler_identity()
     assert scripts=={n:routed.sha((ROOT/n).read_bytes()) for n in scripts}
-    report={**manifest,'negative_control':control,'proofs':proofs,'training':training,
+    report={**manifest,'negative_control':control,'negative_exhaustive':exhaustive_control,'proofs':proofs,'training':training,
             'holdout':holdout,'frozen':frozen,'results':results,'pairwise':pairs,
             'complete':complete,'deployment_authorized':False,
             'unique_route_records':sum(len(r['trials']) for r in [*training.values(),*holdout.values()])}
