@@ -54,6 +54,31 @@ EXTERNAL={
                      'abc -g simple; opt_clean; check -assert; write_verilog -noattr output.v'],
 }
 
+    
+@dataclass(frozen=True)
+class Profile:
+    name: str
+    cases: dict
+    arms: tuple
+    external: dict
+    train: tuple
+    hold: tuple
+    vector_seeds: tuple
+    search_seed: int
+    attempts: int
+    cap: int
+    worker_module: str
+    script_paths: tuple
+    external_scripts: dict
+    exhaustive_first: tuple
+
+
+G05=Profile('G05',CASES,ARMS,EXTERNAL,TRAIN,HOLD,VECTOR_SEEDS,SEARCH_SEED,
+            ATTEMPTS,CAP,'experiments.g05_competitive',
+            ('experiments/g05_competitive.py','experiments/g04_rectangle.py',
+             'experiments/g04_wordproof.py','experiments/g05_exhaustive.py'),
+            {},())
+
 
 @dataclass(frozen=True)
 class RTL:
@@ -66,8 +91,8 @@ class RTL:
         return self.source
 
 
-def circuit(case):
-    width,expr=CASES[case]
+def circuit(case,profile=G05):
+    width,expr=profile.cases[case]
     base=validate(compile_expression(expr,width))
     if not 1<=len(base.inputs)*base.width<=32:
         raise ValueError('unsupported packed interface')
@@ -101,11 +126,11 @@ def miter(base,candidate):
             +'assign mismatch=(x!=y);\nendmodule\n').encode()
 
 
-def q(budget):
-    return {'candidate_cap':CAP,'search_budget':budget,'search_seed':SEARCH_SEED}
+def q(budget,profile=G05):
+    return {'candidate_cap':profile.cap,'search_budget':budget,'search_seed':profile.search_seed}
 
 
-def aether_bank(base,arm):
+def aether_bank(base,arm,profile=G05):
     incumbent=optimize(base)
     baseline=digest_rtl(base.verilog())
     selected={baseline:base}
@@ -113,30 +138,30 @@ def aether_bank(base,arm):
     used=0
     direct={}
     if arm=='aether-hybrid':
-        direct,ls,n=rect.direct_bank(base,incumbent,q(12))
+        direct,ls,n=rect.direct_bank(base,incumbent,q(min(12,profile.attempts-1),profile))
         used+=n
         records['rectangle']={'lineage':ls,'attempts':n}
-    bfs,ls,n=co.candidate_bank(base,incumbent,q(ATTEMPTS-used))
+    bfs,ls,n=co.candidate_bank(base,incumbent,q(profile.attempts-used,profile))
     used+=n
     records['bfs']={'lineage':ls,'attempts':n}
     # Reserve one slot for the optimized incumbent if distinct, then one
-    # direct-factor candidate (if any), then existing BFS order, up to CAP.
+    # direct-factor candidate (if any), then existing BFS order, up to profile.cap.
     ordered=[incumbent]
     ordered.extend(c for c in direct.values() if c!=incumbent)
     ordered.extend(bfs.values())
     for c in ordered:
-        if len(selected)>=CAP:
+        if len(selected)>=profile.cap:
             break
         co.check_interface(base,c)
-        foundry.differential(base,c,seed=SEARCH_SEED,samples=128)
+        foundry.differential(base,c,seed=profile.search_seed,samples=128)
         selected.setdefault(digest_rtl(c.verilog()),c)
-    assert used<=ATTEMPTS and len(selected)<=CAP
+    assert used<=profile.attempts and len(selected)<=profile.cap
     return selected,{'attempts':used,'lineage':records}
 
 
-def worker(case,arm,folder):
-    base=circuit(case)
-    selected,record=aether_bank(base,arm)
+def worker(case,arm,folder,profile=G05):
+    base=circuit(case,profile)
+    selected,record=aether_bank(base,arm,profile)
     for key,c in selected.items():
         (folder/(key+'.sv')).write_text(c.verilog(),encoding='utf-8')
     campaign.write_json(folder/'bank.json',{'keys':list(selected),'search':record})
@@ -175,16 +200,20 @@ def measured(argv,cwd,folder):
     return record
 
 
-def banks(case,base,out):
+def banks(case,base,out,profile=G05):
     baseline=digest_rtl(base.verilog())
     union={baseline:RTL(base.width,base.inputs,base.verilog())}
     arms={'yosys-default':{'keys':[baseline],'optimizer':None}}
-    for arm in ARMS[1:]:
+    for arm in profile.arms[1:]:
         folder=(out/arm).resolve()
         folder.mkdir()
         (folder/'input.sv').write_text(base.verilog(),encoding='utf-8')
-        if arm in EXTERNAL:
-            measured_record=measured(EXTERNAL[arm],folder,folder)
+        if arm in profile.external:
+            for name,script in profile.external_scripts.get(arm,{}).items():
+                (folder/name).write_text(script,encoding='utf-8')
+            measured_record=measured(profile.external[arm],folder,folder)
+            measured_record['script_hashes']={name:routed.sha((folder/name).read_bytes())
+                                              for name in profile.external_scripts.get(arm,{})}
             if measured_record['status']=='pass':
                 source=(folder/'output.v').read_text()
                 renamed(source,'gate')
@@ -195,12 +224,12 @@ def banks(case,base,out):
             else:
                 arms[arm]={'keys':[],'optimizer':measured_record}
         else:
-            argv=[sys.executable,'-m','experiments.g05_competitive','--worker',case,arm,str(folder)]
+            argv=[sys.executable,'-m',profile.worker_module,'--worker',case,arm,str(folder)]
             measured_record=measured(argv,ROOT,folder)
             if measured_record['status']=='pass':
                 bank=json.loads((folder/'bank.json').read_bytes())
                 keys=bank['keys']
-                assert keys and keys[0]==baseline and len(set(keys))==len(keys)<=CAP
+                assert keys and keys[0]==baseline and len(set(keys))==len(keys)<=profile.cap
                 for key in keys:
                     source=(folder/(key+'.sv')).read_text()
                     assert digest_rtl(source)==key
@@ -242,8 +271,8 @@ def measured_route(base,candidate,folder,p,seeds,rows,common,identity):
     return row
 
 
-def run(case,board_id,out):
-    base=circuit(case)
+def run(case,board_id,out,profile=G05):
+    base=circuit(case,profile)
     out.mkdir(parents=True,exist_ok=False)
     p={'board':board_id,'timeout':TIMEOUT}
     toolchain=recovery.tool_identity(True)
@@ -251,17 +280,16 @@ def run(case,board_id,out):
     compiler=exhaustive.compiler_identity()
     sources=campaign.source_manifest()
     scripts={name:routed.sha((ROOT/name).read_bytes()) for name in
-             ('experiments/g05_competitive.py','experiments/g04_rectangle.py',
-              'experiments/g04_wordproof.py','experiments/g05_exhaustive.py')}
+             profile.script_paths}
     # Exact same wrapper bytes, registered latency, protocol and clock.
     common,identity=routed.common_sources(base,board_id)
-    train=routed.vectors(base,VECTOR_SEEDS[0])
-    hold=routed.vectors(base,VECTOR_SEEDS[1],[v['packed'] for v in train])
+    train=routed.vectors(base,profile.vector_seeds[0])
+    hold=routed.vectors(base,profile.vector_seeds[1],[v['packed'] for v in train])
     assert {v['packed'] for v in train}.isdisjoint(v['packed'] for v in hold)
-    union,arms,baseline=banks(case,base,out)
-    manifest={'case':case,'board':board_id,'expression':CASES[case][1],
+    union,arms,baseline=banks(case,base,out,profile)
+    manifest={'profile':profile.name,'case':case,'board':board_id,'expression':profile.cases[case][1],
               'width':base.width,'inputs':base.inputs,'baseline':baseline,
-              'training_seeds':TRAIN,'holdout_seeds':HOLD,
+              'training_seeds':profile.train,'holdout_seeds':profile.hold,
               'train_vectors':train,'holdout_vectors':hold,'tools':toolchain,
               'word_solver':solver,'exhaustive_compiler':compiler,'source_manifest':sources,'scripts':scripts,
               'wrapper':{n:routed.sha(d) for n,d in common.items()},
@@ -269,12 +297,14 @@ def run(case,board_id,out):
               'physical_validation':'not_run'}
     campaign.write_json(out/'preregistered-bank.json',manifest)
     # Exact deliberately wrong RTL must be rejected before measuring.
-    bad=compile_expression('('+CASES[case][1]+')+1',base.width)
+    bad=compile_expression('('+profile.cases[case][1]+')+1',base.width)
     wrong=RTL(bad.width,bad.inputs,bad.verilog())
     control_src=miter(base,wrong)
     control=wordproof.prove(control_src,out/'negative-control',TIMEOUT,solver)
     assert control['result']=='sat' and not wordproof.verify(
         control,control_src,out/'negative-control',solver)
+    exhaustive_keys={arms[a]['emitted'] for a in profile.exhaustive_first
+                     if 'emitted' in arms[a]}
     exhaustive_control=None
     proofs={};training={};holdout={}
     for key,candidate in union.items():
@@ -283,13 +313,18 @@ def run(case,board_id,out):
         (folder/'candidate.sv').write_text(candidate.verilog(),encoding='utf-8')
         source=miter(base,candidate)
         # Exact emitted RTL, not a reconstruction of its intended algebra.
-        proof=wordproof.prove(source,folder/'proof',TIMEOUT,solver)
-        good=wordproof.verify(proof,source,folder/'proof',solver)
-        # Exact finite-domain fallback ONLY for inconclusive solver outcomes.
-        # SAT is a counterexample and can never be overridden.
+        # G05 retains SMT-first. G06 preregisters exhaustive-first for
+        # emitted gate-level arms, where all-input enumeration is faster.
+        direct=key in exhaustive_keys
+        proof=None
+        good=False
+        if not direct:
+            proof=wordproof.prove(source,folder/'proof',TIMEOUT,solver)
+            good=wordproof.verify(proof,source,folder/'proof',solver)
+        # SAT and solver errors are never overridden.
         evidence={'word':proof,'exhaustive':None,'accepted':good,
                   'method':'word-smt' if good else None}
-        if not good and proof['result'] in ('timeout','unknown') and base.width*len(base.inputs)<=exhaustive.MAX_BITS:
+        if not good and (direct or proof['result'] in ('timeout','unknown')) and base.width*len(base.inputs)<=exhaustive.MAX_BITS:
             if exhaustive_control is None:
                 exhaustive_control=exhaustive.prove(control_src,out/'negative-exhaustive',
                                                      base.width,base.inputs,TIMEOUT,compiler)
@@ -306,14 +341,16 @@ def run(case,board_id,out):
             good=exhaustive.verify(checked,source,folder/'exhaustive-proof',base.width,base.inputs,compiler)
             evidence.update(exhaustive=checked,accepted=good,method='all-input-enumeration' if good else None)
             print(case,board_id,'exact enumeration',key[:12],checked['result'],checked['assignments'],flush=True)
+        if evidence['word'] is None and evidence['exhaustive'] is None:
+            raise ValueError('no proof evidence for candidate')
         proofs[key]=evidence
         if not good:
             training[key]={'qualified':False,'measurement':None,'trials':[],
                            'reason':'proof_'+(evidence['exhaustive'] or proof)['result']}
         else:
-            training[key]=measured_route(base,candidate,folder/'training',p,TRAIN,train,common,identity)
+            training[key]=measured_route(base,candidate,folder/'training',p,profile.train,train,common,identity)
         campaign.write_json(folder/'training-result.json',training[key])
-        print(case,board_id,'training',key[:12],proof['result'],training[key]['measurement'],flush=True)
+        print(case,board_id,'training',key[:12],(evidence['exhaustive'] or evidence['word'])['result'],training[key]['measurement'],flush=True)
     frozen={name:choose(arm,training,baseline) for name,arm in arms.items()}
     campaign.write_json(out/'frozen.json',frozen)
     # External emitted outputs are measured even if training rejected them.
@@ -324,7 +361,7 @@ def run(case,board_id,out):
             holdout[key]={'qualified':False,'measurement':None,'trials':[],
                           'reason':'proof_'+(proofs[key]['exhaustive'] or proofs[key]['word'])['result']}
             continue
-        holdout[key]=measured_route(base,union[key],out/key/'holdout',p,HOLD,hold,common,identity)
+        holdout[key]=measured_route(base,union[key],out/key/'holdout',p,profile.hold,hold,common,identity)
     results={}
     for name,arm in arms.items():
         key=frozen[name]
@@ -339,10 +376,10 @@ def run(case,board_id,out):
         if 'emitted' in arm:
             results[name]['emitted_vs_default']=relation(emitted,holdout[baseline])
     pairs={a:{b:relation(results[a]['holdout'],results[b]['holdout'])
-              for b in ARMS if a!=b} for a in ARMS}
+              for b in profile.arms if a!=b} for a in profile.arms}
     complete=all(r['holdout'] and r['holdout']['qualified'] for r in results.values())
     complete=complete and all(results[a]['emitted_holdout'] and
-                              results[a]['emitted_holdout']['qualified'] for a in EXTERNAL)
+                              results[a]['emitted_holdout']['qualified'] for a in profile.external)
     assert sources==campaign.source_manifest()
     assert campaign.canonical(toolchain)==campaign.canonical(recovery.tool_identity(True))
     assert solver==wordproof.identity()

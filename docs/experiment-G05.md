@@ -159,3 +159,24 @@ ABC output proofs and both real RTL controls before any route job starts,
 so checker integration failures cannot waste a full routing campaign.
 No workloads, optimization strategies, candidate caps, proof acceptance
 rules or routing seeds have changed.
+
+## Completed result (merged)
+
+Verified head 1df703c87a0320b24c1095bc053011e23a4f435d:
+[run 46289304976](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46289304976),
+27/27 jobs, all 24 cells complete, 12/12 repository workflows successful.
+[Scoreboard](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46289304976/artifacts/15321554052)
+SHA-256 72ebcab51eaf97281a4246b20987332a1b889e0dc080527b66f28389ce63e82a.
+[Proof preflight](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46289304976/artifacts/15321765215).
+
+| Hybrid versus | Wins | Losses | Equal | Tradeoffs |
+|---|---:|---:|---:|---:|
+| Yosys default | 17 | 0 | 7 | 0 |
+| Yosys RTL | 17 | 0 | 7 | 0 |
+| Berkeley ABC | 13 | 1 | 8 | 2 |
+| Aether BFS | 2 | 0 | 22 | 0 |
+
+All comparisons are selected held-out native Pareto outcomes, not measured
+throughput or a SOTA claim. External emitted outputs are separately reported.
+G05 is merged in fb3b6f97a43cd7d926e5ca99cf4cf98252ddd46c;
+hybrid remains experimental, not a production default.

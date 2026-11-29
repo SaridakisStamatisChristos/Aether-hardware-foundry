@@ -328,6 +328,35 @@ Both strategies used the same route ceilings and independently frozen holdouts. 
 
 [Original G03 run](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46241631634) · [Repaired G04 run](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46262060373).
 
+### 7. G05 — competitive FPGA optimization
+
+The [merged G05 benchmark](docs/experiment-G05.md) compared five actual
+optimization strategies on 12 fixed expressions across both FPGA families.
+All 24 cells completed, including exact proof of every external candidate.
+Held-out results for Aether Hybrid:
+
+| Comparator | Wins | Losses | Equal | Tradeoffs |
+|---|---:|---:|---:|---:|
+| Yosys default | 17 | 0 | 7 | 0 |
+| Yosys RTL | 17 | 0 | 7 | 0 |
+| Berkeley ABC | 13 | 1 | 8 | 2 |
+| Aether BFS | 2 | 0 | 22 | 0 |
+
+```mermaid
+xychart-beta
+    title "G05 Aether Hybrid strict Pareto wins (24 cells)"
+    x-axis ["Yosys default", "Yosys RTL", "Berkeley ABC", "Aether BFS"]
+    y-axis "Wins" 0 --> 24
+    bar [17, 17, 13, 2]
+```
+
+[Full run](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46289304976) ·
+[Scoreboard](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46289304976/artifacts/15321554052).
+These compare small deliberately selected workloads using the same downstream
+FPGA synthesis and routing tools; no universal or physical speedup claim.
+The production search default is unchanged. G06 extends this research to
+a fresh corpus and an alternate ABC optimization recipe.
+
 ## Quick start
 
 ### 1. Run the software reference model
@@ -506,6 +535,8 @@ Some historical guides retain the evidence boundaries of their original release.
 | v3.0 — autonomous laboratory | Digitally qualified and merged |
 | **v3.1 — closed-loop cone co-evolution** | **Digitally qualified and merged** |
 | G03/G04 — search and direct factorization | Experiments merged; production defaults unchanged |
+| G05 — competitive FPGA benchmark | Merged; 24/24 cells qualified |
+| G06 — fresh generalization | Experimental campaign |
 
 Current priorities are stronger core optimization algorithms, representative competitive benchmarks and physical board acceptance. Expand architecture only when an experiment exposes a concrete need.
 
