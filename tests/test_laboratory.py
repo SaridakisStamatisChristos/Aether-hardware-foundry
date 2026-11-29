@@ -504,3 +504,77 @@ def test_choose_guard_and_entrypoint(fixture,monkeypatch,tmp_path):
         with pytest.raises(SystemExit) as exc:
             runpy.run_module('host.laboratory',run_name='__main__')
     assert exc.value.code==0 and root.is_dir()
+
+
+# Opt-in co-evolution uses the same durable attempt and reservation machinery.
+from tests.test_coevolution import staged, SETTINGS
+from host import coevolution as co, coevolution_replay as coreplay, evolution
+
+
+def co_config():
+    p=config()
+    p['workloads'][0].pop('evolution')
+    for w in p['workloads']:
+        w['coevolution']=copy.deepcopy(SETTINGS)
+    p['max_attempt_trials']=30
+    return p
+
+
+def test_coevolution_lab_interruption(fixture,staged,monkeypatch):
+    root,db,_,calls,worker=fixture
+    p=co_config()
+    raw=p['workloads'][0]['partition']
+    binding,_,core,_,_,incumbent=co.contract(raw)
+    candidates,_,_=co.candidate_bank(core,incumbent,SETTINGS)
+    staged[1]['winner']=next(k for k in candidates if k!=binding['incumbent'])
+    def cut(folder,job,n,fd):
+        worker(folder,job,n,fd)
+        if job['kind']=='coevolution':
+            raise Cut()
+    monkeypatch.setattr(r,'execute_attempt',cut)
+    with pytest.raises(Cut):
+        run(fixture,p)
+    partial=root/'campaign-004/attempts/experiment/1'
+    before=r.inventory(partial)
+    first={x['id'] for x in Ledger(db).list() if x['kind']=='campaign'}
+    assert len(first)==4
+    monkeypatch.setattr(r,'execute_attempt',worker)
+    report,key=run(fixture,p,resume=True)
+    assert report['stop_reason']=='workload_frontier_exhausted'
+    assert report['experiments']==6
+    assert report['charged_attempt_trials']==25
+    assert {e['campaign_id'] for e in report['events'][:4]}==first
+    event=report['events'][4]
+    assert event['action']['phase']=='coevolution' and event['charged_attempt_trials']==20
+    assert event['action']['plan']['jobs'][0]['params']['parent_campaign']==report['events'][3]['campaign_id']
+    assert event['result']['verdict']=='confirmed_improvement'
+    assert r.inventory(partial)==before
+    detail,folder=coreplay.sealed(db,event['campaign_id'])
+    interrupted=r.read(partial/'experiment/report.json')
+    assert detail['deployment']==interrupted['deployment']
+    assert detail['verdict']==interrupted['verdict']
+    before=list(staged[0])
+    assert run(fixture,p,resume=True,verify_only=True)==(report,key)
+    assert staged[0]==before
+
+
+def test_coevolution_budget_and_policy(fixture,staged):
+    p=co_config()
+    p['max_attempt_trials']=24
+    report,key=run(fixture,p)
+    assert report['stop_reason']=='attempt_budget'
+    assert report['experiments']==4 and report['charged_attempt_trials']==5
+    p=co_config()
+    p['workloads'][0]['evolution']=config()['workloads'][0]['evolution']
+    with pytest.raises(ValueError,match='one evolution'):
+        lab.config(p)
+
+
+def test_coevolution_failed_qualification(fixture,staged):
+    p=co_config()
+    staged[1]['failure']='equivalence'
+    report,key=run(fixture,p)
+    event=report['events'][4]
+    assert event['status']=='fail' and event['result']['verdict']=='qualification_failed'
+    assert report['events'][5]['result']['mode']=='software'
+    assert run(fixture,p,resume=True,verify_only=True)==(report,key)

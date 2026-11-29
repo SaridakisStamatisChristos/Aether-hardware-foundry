@@ -46,7 +46,7 @@ def config(raw):
         raise ValueError('require 1..8 expression workloads')
     names=set(); identities=set()
     for entry in raw['workloads']:
-        c.fields(entry,('id','partition'),('evolution',))
+        c.fields(entry,('id','partition'),('evolution','coevolution'))
         ident=entry['id']
         if not isinstance(ident,str) or not re.fullmatch('[a-z][a-z0-9_-]{0,47}',ident) or ident in names:
             raise ValueError('invalid or duplicate workload ID')
@@ -63,6 +63,14 @@ def config(raw):
                     p['width'],p['board'],wid[0]):
                 raise ValueError('evolution and partition workload differ')
             single_plan('evolution',e)
+        if 'coevolution' in entry:
+            from host import coevolution
+            if 'evolution' in entry:
+                raise ValueError('choose one evolution policy per workload')
+            coevolution.policy(entry['coevolution'],p)
+            if partition.plan(p)['choice']['cut'] is not None:
+                single_plan('coevolution',{'partition':p,'policy':entry['coevolution'],
+                            'parent_campaign':'0'*64,'timeout':p['timeout']})
     return raw
 
 
@@ -109,6 +117,13 @@ def choose(pol,events,lineage_state):
         if prior is None:
             return action(single_plan('partition',w['partition']),'partition',
                           'highest_remaining_modeled_savings',workload=ident,modeled_saved_ns=saved)
+        if ('coevolution' in w and (ident,'coevolution') not in by_work
+                and prior['status']=='pass' and prior['result']['mode'] in ('mixed','hardware')):
+            p=w['partition']
+            params={'partition':p,'policy':w['coevolution'],
+                    'parent_campaign':prior['campaign_id'],'timeout':p['timeout']}
+            return action(single_plan('coevolution',params),'coevolution',
+                          'qualified_exact_hardware_cone',workload=ident)
         if ('evolution' in w and (ident,'evolution') not in by_work
                 and prior['status']=='pass' and prior['result']['mode'] in ('mixed','hardware')):
             return action(single_plan('evolution',w['evolution']),'evolution',
@@ -233,7 +248,7 @@ def summarize(ledger,folder,nxt,key,report):
     if type(charge) is not int or not 0<=charge<=nxt['reservation']:
         raise ValueError('laboratory campaign exceeded reservation')
     result={'jobs':[{'id':j['id'],'kind':j['kind'],'status':j['status']} for j in report['jobs']]}
-    if nxt['phase'] in ('partition','evolution'):
+    if nxt['phase'] in ('partition','evolution','coevolution'):
         row=report['jobs'][0]
         if row['status']=='pass':
             detail=recovery.read(folder/row['report'])
@@ -244,7 +259,11 @@ def summarize(ledger,folder,nxt,key,report):
             else:
                 result.update(verdict=detail['verdict'],promoted=detail['promoted'])
         else:
-            result.update(mode=None) if nxt['phase']=='partition' else result.update(verdict='unverified',promoted=None)
+            if nxt['phase']=='coevolution' and 'report' in row:
+                detail=recovery.read(folder/row['report'])
+                result.update(verdict=detail['verdict'],promoted=None)
+            else:
+                result.update(mode=None) if nxt['phase']=='partition' else result.update(verdict='unverified',promoted=None)
     return {'action':nxt,'campaign_id':key,'report_sha256':recovery.file_digest(folder/'report.json'),
             'status':report['status'],'charged_attempt_trials':charge,'result':result}
 

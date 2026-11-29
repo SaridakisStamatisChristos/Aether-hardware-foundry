@@ -211,7 +211,7 @@ def worker(root, ident, number):
             sources[other['id']] = (root/other['result']['report']).parent
     try:
         result = c.perform(job, folder, by_id, plan['limits'],
-                           journal['identity']['execute'], source_paths=sources)
+                           journal['identity']['execute'], source_paths=sources, ledger_path=identity['ledger'])
     except Exception as exc:
         result = {'status': 'error', 'error_type': type(exc).__name__, 'error': str(exc)}
     atomic(folder/'result.json', result)
@@ -243,10 +243,10 @@ def check_result(folder, job, execute, manifest, identity):
             raise ValueError('invalid attempt result evidence')
         report_path=folder/expected
         report=json.loads(report_path.read_bytes())
-        if job['kind'] in ('evolution','partition') and any(
+        if job['kind'] in ('evolution','partition','coevolution') and any(
                 c.canonical(report[k])!=c.canonical(identity[k]) for k in ('sources','toolchain')):
             raise ValueError('expression attempt provenance mismatch')
-        if c.qualification_status(job['kind'],report,report_path.parent,execute,job=job)!=status:
+        if c.qualification_status(job['kind'],report,report_path.parent,execute,job=job,ledger_path=identity['ledger'])!=status:
             raise ValueError('attempt qualification status mismatch')
         result = {**result, 'report': folder.relative_to(folder.parents[2]).as_posix()+'/'+expected}
     return {'id': job['id'], 'kind': job['kind'], **result}
@@ -280,7 +280,7 @@ def validate(root, journal, identity, jobs, execute, *, sealed=False):
             nonterminal = True
         blocked = [d for d in job['depends_on'] if prior.get(d) != allowed]
         expected = None
-        if state in TERMINAL and (blocked or (not execute and job['kind']=='handoff')):
+        if state in TERMINAL and (blocked or (not execute and job['kind'] in ('handoff','coevolution'))):
             expected = ({'status':'blocked', 'blocked_by':blocked} if blocked else
                         {'status':'deferred','reason':'requires qualified device artifacts'})
             expected = {'id':ident,'kind':job['kind'],**expected}
@@ -498,7 +498,7 @@ def run(plan, out, ledger_path, *, execute=False, resume=False):
             blocked = [d for d in job['depends_on'] if results[d]['status']!=('pass' if execute else 'preview')]
             if blocked:
                 result={'id':ident,'kind':job['kind'],'status':'blocked','blocked_by':blocked}
-            elif not execute and job['kind']=='handoff':
+            elif not execute and job['kind'] in ('handoff','coevolution'):
                 result={'id':ident,'kind':job['kind'],'status':'deferred','reason':'requires qualified device artifacts'}
             else:
                 number=len(entry['attempts'])+1
