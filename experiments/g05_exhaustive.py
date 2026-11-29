@@ -13,7 +13,7 @@ from host import board, campaign, coevolution_replay as replay, routed_evolution
 
 MAX_BITS=24
 EXPORT=['yosys','-p','read_verilog -sv miter.sv; hierarchy -check -top miter; '
-        'synth -top miter -flatten -noabc; check -assert; write_json gates.json']
+        'proc; flatten -noscopeinfo; synth -top miter -noabc; check -assert; write_json gates.json']
 COMPILE=['g++','-std=c++17','-O3','-Wall','-Wextra','-Werror','check.cpp','-o','check']
 EXEC=['./check']
 OPS={
