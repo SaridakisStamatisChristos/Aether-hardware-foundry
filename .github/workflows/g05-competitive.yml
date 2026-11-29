@@ -1,0 +1,78 @@
+name: G05 competitive FPGA benchmark
+on:
+  pull_request:
+    paths:
+      - 'experiments/g05_competitive.py'
+      - 'experiments/g05_report.py'
+      - 'experiments/test_g05_competitive.py'
+      - '.github/workflows/g05-competitive.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest -v experiments.test_g05_competitive
+  route:
+    needs: contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        case: [constant, dot, rectangle, near-rectangle, shared-factor, polynomial, difference, adder-tree, bitwise, mixed, shift-control, multiply-control]
+        board: [icebreaker_usb, tang_nano_9k_usb]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned FPGA toolchain
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o suite.tgz https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-11-25/oss-cad-suite-linux-x64-20261125.tgz
+          echo "71c5f52ce8e5c44cbc0d5a5bb1aed654f36f3a999d4e13f4c68e076946451bbe  suite.tgz" | sha256sum --check
+          tar -xzf suite.tgz
+          rm suite.tgz
+      - name: Execute full competitive cell
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/oss-cad-suite/environment"
+          yosys -V
+          z3 -version
+          uname -a
+          lscpu
+          /usr/bin/python3 -m experiments.g05_competitive "${{ matrix.case }}" "${{ matrix.board }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: G05-raw-${{ matrix.case }}-${{ matrix.board }}
+          path: build/G05/${{ matrix.case }}/${{ matrix.board }}/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: G05-summary-${{ matrix.case }}-${{ matrix.board }}
+          path: build/G05/${{ matrix.case }}/${{ matrix.board }}/summary-*.json
+          if-no-files-found: warn
+  aggregate:
+    needs: [contracts, route]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p build/G05-summaries
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: G05-summary-*
+          path: build/G05-summaries
+          merge-multiple: true
+      - run: python3 -m experiments.g05_report build/G05-summaries build/G05-scoreboard
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: G05-scoreboard
+          path: build/G05-scoreboard/
+          if-no-files-found: error
