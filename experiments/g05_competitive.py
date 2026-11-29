@@ -369,7 +369,40 @@ def run(case,board_id,out):
     return complete
 
 
+def proof_preflight(out):
+    """Run the real ABC proof path before spending FPGA routing resources."""
+    out.mkdir(parents=True,exist_ok=False)
+    compiler=exhaustive.compiler_identity()
+    records={}
+    for case in ('rectangle','near-rectangle','difference','shared-factor'):
+        base=circuit(case)
+        folder=out/case
+        folder.mkdir()
+        (folder/'input.sv').write_text(base.verilog(),encoding='utf-8')
+        optimizer=measured(EXTERNAL['berkeley-abc'],folder,folder)
+        campaign.write_json(folder/'optimizer.json',optimizer)
+        if optimizer['status']!='pass':
+            raise RuntimeError('preflight ABC failed: '+case)
+        emitted=RTL(base.width,base.inputs,(folder/'output.v').read_text())
+        bad=compile_expression('('+CASES[case][1]+')+1',base.width)
+        sources={'negative':miter(base,bad),'positive':miter(base,base),
+                 'abc':miter(base,emitted)}
+        records[case]={}
+        for name,source in sources.items():
+            dest=folder/name
+            proof=exhaustive.prove(source,dest,base.width,base.inputs,TIMEOUT,compiler)
+            expected='counterexample' if name=='negative' else 'equivalent'
+            assert proof['result']==expected,(case,name,proof['result'])
+            assert exhaustive.verify(proof,source,dest,base.width,base.inputs,compiler)==(name!='negative')
+            records[case][name]=proof
+            print('PREFLIGHT',case,name,proof['result'],proof['assignments'],flush=True)
+    campaign.write_json(out/'report.json',records)
+
+
 def main():
+    if sys.argv[1:]==['--proof-preflight']:
+        proof_preflight(ROOT/'build'/'G05-proof-preflight')
+        return 0
     parser=argparse.ArgumentParser()
     parser.add_argument('--worker',action='store_true')
     parser.add_argument('case',choices=CASES)

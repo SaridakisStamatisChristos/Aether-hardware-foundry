@@ -79,9 +79,14 @@ class BenchmarkTests(unittest.TestCase):
             def run(d,expected,rc):
                 (p/'check.cpp').write_bytes(ex.generate(d,24,('a',)))
                 subprocess.run(ex.COMPILE,cwd=p,check=True,capture_output=True)
-                r=subprocess.run(ex.EXEC,cwd=p,capture_output=True,timeout=30)
-                self.assertEqual(r.returncode,rc)
-                self.assertEqual(r.stdout,expected)
+                # Exercise the actual production proof launcher from outside cwd.
+                self.assertNotEqual(Path.cwd(),p)
+                stage=ex.execute_checker(p,30)
+                self.assertEqual(stage['returncode'],rc)
+                self.assertEqual(stage['status'],'pass' if rc==0 else 'fail')
+                self.assertEqual((p/'enumerate.log').read_bytes(),expected)
+                self.assertEqual(ex.outcome(stage,p,1<<24),
+                                 'equivalent' if rc==0 else 'counterexample')
             run(data,b'FAIL mismatch at 16777215\n',1)
             good=copy.deepcopy(data)
             good['modules']['miter']['ports']['mismatch']['bits']=['0']
@@ -104,6 +109,23 @@ class BenchmarkTests(unittest.TestCase):
                     ex.generate(bad,24,('a',))
         with self.assertRaises(ValueError):
             ex.generate(data,25,('a',))
+
+    def test_checker_launcher_fail_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            p=Path(directory)
+            self.assertEqual(ex.execute_checker(p,1)['status'],'unavailable')
+            (p/'check').write_text('#!/bin/sh\nexit 0\n')
+            (p/'check').chmod(0o644)
+            self.assertEqual(ex.execute_checker(p,1)['status'],'unavailable')
+            (p/'check').chmod(0o755)
+            stage=ex.execute_checker(p,1)
+            self.assertEqual(stage['status'],'pass')
+            # Exit zero alone does not establish a proof.
+            with self.assertRaises(ValueError):
+                ex.outcome(stage,p,1)
+            (p/'check').unlink()
+            (p/'check').symlink_to('/bin/true')
+            self.assertEqual(ex.execute_checker(p,1)['status'],'unavailable')
 
     def test_all_gate_semantics(self):
         # Exhaust the small truth tables of every admitted primitive.

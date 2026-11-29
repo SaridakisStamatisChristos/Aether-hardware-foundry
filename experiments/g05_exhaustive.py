@@ -5,6 +5,7 @@ Unknown values, state, unsupported cells and ambiguous drivers fail closed.
 No random sampling or assumptions on inputs.
 """
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -130,6 +131,29 @@ def generate(data,width,inputs):
             +f' std::puts("PASS exhaustive {count}");\n return 0;\n}}\n').encode()
 
 
+def execute_checker(folder,timeout):
+    """Run the freshly compiled checker relative to its own directory.
+
+    board.stage resolves executables with shutil.which before applying cwd;
+    it is correct for PATH tools, not for generated local executables.
+    """
+    binary=folder/'check'
+    result={'argv':list(EXEC),'log':'enumerate.log'}
+    if not binary.is_file() or binary.is_symlink() or not os.access(binary,os.X_OK):
+        return {**result,'status':'unavailable'}
+    try:
+        with (folder/'enumerate.log').open('wb') as log:
+            proc=subprocess.run(EXEC,cwd=folder,stdout=log,stderr=subprocess.STDOUT,
+                                timeout=timeout,check=False)
+        result.update(status='pass' if proc.returncode==0 else 'fail',
+                      returncode=proc.returncode)
+    except subprocess.TimeoutExpired:
+        result.update(status='timeout')
+    except OSError as exc:
+        result.update(status='error',error=str(exc))
+    return result
+
+
 def outcome(stage,folder,count):
     replay.equal(stage.get('argv'),EXEC)
     if stage['status']=='pass':
@@ -165,7 +189,7 @@ def prove(source,folder,width,inputs,timeout,compiler):
     if not replay.passed(compiled,folder,'compile',COMPILE):
         raise RuntimeError('exhaustive checker compilation failed')
     binary=(folder/'check').read_bytes()
-    stage=board.stage(folder,'enumerate',EXEC,timeout)
+    stage=execute_checker(folder,timeout)
     count=1<<(width*len(inputs))
     proof={'schema':'g05-exhaustive/1','width':width,'inputs':list(inputs),'assignments':count,
            'compiler':compiler,'source_sha256':routed.sha(source),'gates_sha256':routed.sha(gate_bytes),

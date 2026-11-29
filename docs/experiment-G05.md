@@ -133,3 +133,29 @@ backend cannot finish, the cell remains incomplete and CI remains red.
 The additional proof work is outside optimizer-only wall/CPU/RSS metrics.
 This is exhaustive finite-domain equivalence, not a claim that the initial
 Z3 solver completed. Neither benchmark candidates nor held-out seeds change.
+
+## Repair 2 — execute the generated checker in its actual directory
+
+Run [46279503446](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46279503446)
+passed the contract tests and 16 routed cells; eight cells aborted at the
+exhaustive negative control. The preserved
+[rectangle archive](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46279503446/artifacts/15317478137)
+records successful Yosys export and C++ compilation, but enumerate.status
+was unavailable. The shared board.stage uses shutil.which('./check') in
+the caller directory before changing cwd. The generated checker lives in
+the proof directory. This was an execution defect, not an equivalence
+failure or an incorrect negative-control design.
+
+Repair: execute the compiled regular executable directly with subprocess
+cwd=proof directory, recording exit status, timeout and exact transcript.
+No PATH lookup for local binaries. Reject missing/non-executable/symlinked
+binaries, preserve the existing strict proof replay and all-input semantics.
+Recompiled the archived negative-control C++ locally and reproduced
+shutil.which returning None outside its directory; direct invocation
+returned 1 with FAIL mismatch at 0. Unit tests now exercise the same actual
+launcher for both positive and negative all-input controls instead of a
+separate subprocess path. A new pinned-tool preflight runs the four exact
+ABC output proofs and both real RTL controls before any route job starts,
+so checker integration failures cannot waste a full routing campaign.
+No workloads, optimization strategies, candidate caps, proof acceptance
+rules or routing seeds have changed.
