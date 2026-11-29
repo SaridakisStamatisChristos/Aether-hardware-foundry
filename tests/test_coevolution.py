@@ -80,3 +80,143 @@ def test_resource_gate():
     assert not co.within({'qualified':False},p)
     assert not co.within({'qualified':True,'measurement':{'resources':{'LUT4':{'used':2001}}}},p)
     assert co.within({'qualified':True,'measurement':{'resources':{'LUT4':{'used':2000}}}},p)
+
+
+# The following are synthetic tool-interface unit tests. G02 remains the
+# independent real-tool experiment; these fixtures are not hardware evidence.
+from host import board, campaign, recovery, coevolution_replay as replay
+from host.ledger import Ledger
+from tests.test_portable import mock_stage
+
+
+@pytest.fixture
+def staged(monkeypatch):
+    monkeypatch.setattr(recovery,'tool_identity',lambda execute:{'fixture':execute})
+    calls=[]
+    control={'winner':None,'failure':None}
+    def stage(folder,name,args,timeout):
+        calls.append((folder,name))
+        result=mock_stage(folder,name,args,timeout)
+        marker = ('SAT proof finished - no model found: SUCCESS!' if name in
+                  ('equivalence','composition') else 'PASS expression UART' if name=='simulate' else '')
+        (folder/(name+'.log')).write_text(marker+'\n')
+        result.update(log=name+'.log',returncode=0)
+        if name=='route' and folder.parent.parent.name==control['winner']:
+            file=folder/'timing.json'
+            data=json.loads(file.read_text())
+            logic='ICESTORM_LC' if (folder/'pins.pcf').exists() else 'LUT4'
+            data['utilization'][logic]['used']=1
+            if control['failure']=='holdout-regression' and folder.parent.name=='holdout':
+                data['utilization'][logic]['used']=3
+            file.write_text(json.dumps(data))
+        if (control['failure']==name and folder.parent.name=='equivalence'
+                or control['failure']=='simulate' and folder.parent.name=='training'):
+            result.update(status='fail',returncode=1)
+        return result
+    monkeypatch.setattr(board,'stage',stage)
+    return calls,control
+
+
+def build_round(tmp_path,staged,index=1,*,promote=True,fail=None):
+    calls,control=staged
+    p=raw(index)
+    binding,_,core,_,_,incumbent=co.contract(p)
+    q,_=co.policy(SETTINGS,p)
+    candidates,_,_=co.candidate_bank(core,incumbent,q)
+    if promote:
+        control['winner']=next(k for k in candidates if k!=binding['incumbent'])
+    db=tmp_path/'db'
+    parent,key=partition.build(p,tmp_path/'parent',db,execute=True)
+    assert parent['status']=='pass'
+    control['failure']=fail
+    report=co.run(p,SETTINGS,tmp_path/'replacement',db,key)
+    seal=next(r['id'] for r in Ledger(db).list() if r['kind']=='coevolution')
+    return p,report,seal,db,key
+
+
+@pytest.mark.parametrize('index',[0,1])
+def test_sealed_replacement_session(tmp_path,staged,index,monkeypatch):
+    p,report,seal,db,key=build_round(tmp_path,staged,index)
+    assert report['verdict']=='confirmed_improvement'
+    assert report['deployment']['candidate']==report['promoted']
+    assert report['deployment']['identity']!=report['identities'][report['baseline']]
+    before=list(staged[0])
+    def forbidden(*args,**kwargs):
+        raise AssertionError('read-only replay dispatched a tool')
+    monkeypatch.setattr(board,'stage',forbidden)
+    assert replay.sealed(db,seal)[0]==json.loads(campaign.canonical(report))
+    _,base,core,_,_,_=co.contract(p)
+    ident=report['deployment']['identity']
+    def call(op,a=0,b=0):
+        if op==0: return ident
+        assert op==48 and b==0
+        return core.evaluate({n:(a>>(i*core.width))&core.mask for i,n in enumerate(core.inputs)})
+    session=co.Session(db,seal,call)
+    values=dict.fromkeys(base.inputs,255)
+    assert session.run(values)==base.evaluate(values)
+    with pytest.raises(RuntimeError,match='identity'):
+        co.Session(db,seal,lambda *args:report['identities'][report['baseline']])
+    assert staged[0]==before
+
+
+@pytest.mark.parametrize('fail,verdict',[ (None,'no_confirmed_improvement'),
+    ('holdout-regression','no_confirmed_improvement'),('equivalence','qualification_failed'),
+    ('simulate','qualification_failed') ])
+def test_negative_replay(tmp_path,staged,fail,verdict):
+    p,r,seal,db,key=build_round(tmp_path,staged,promote=fail is not None,fail=fail)
+    assert r['verdict']==verdict and r['deployment'] is None
+    assert replay.sealed(db,seal)[0]['verdict']==verdict
+    with pytest.raises(ValueError,match='no confirmed'):
+        co.Session(db,seal,lambda *args:0)
+    if fail=='holdout-regression':
+        assert set(r['holdout'])=={r['baseline'],r['training_choice']}
+
+
+@pytest.mark.parametrize('index',[2,3])
+def test_controls_do_not_dispatch(tmp_path,staged,index):
+    p=raw(index)
+    db=tmp_path/'db'
+    parent,key=partition.build(p,tmp_path/'parent',db,execute=True)
+    before=list(staged[0])
+    r=co.run(p,SETTINGS,tmp_path/'replacement',db,key)
+    assert r['verdict']=='not_admitted' and r['route_trials_observed']==0
+    assert not (tmp_path/'replacement').exists() and staged[0]==before
+
+
+@pytest.mark.parametrize('field,value',[
+    ('promoted',None),('training_choice',None),('route_trials_observed',0),
+    ('binding_sha256','wrong'),('sources_unchanged',False),('deployment',None),
+    ('parent','wrong'),('toolchain',{}),('holdout',{}),('candidate_ids',[]),
+])
+def test_forged_report_rejected(tmp_path,staged,field,value):
+    p,r,seal,db,key=build_round(tmp_path,staged)
+    r[field]=value
+    with pytest.raises(ValueError):
+        replay.verify_report(p,SETTINGS,tmp_path/'replacement',r,key)
+
+
+@pytest.mark.parametrize('name', ['composition.sv','equivalence/miter.sv',
+    'equivalence/equivalence.log','training/verify/tb_board_uart.sv',
+    'training/verify/simulate.log','holdout/149/image.bin','holdout/149/timing.json'])
+def test_tampered_artifacts(tmp_path,staged,name):
+    p,r,seal,db,key=build_round(tmp_path,staged)
+    file=tmp_path/'replacement'/r['promoted']/name
+    file.write_bytes(b'bad')
+    with pytest.raises((ValueError,OSError)):
+        replay.verify_report(p,SETTINGS,tmp_path/'replacement',r,key)
+    with pytest.raises(ValueError,match='seal'):
+        replay.sealed(db,seal)
+
+
+def test_parent_and_output_integrity(tmp_path,staged,monkeypatch):
+    p,r,seal,db,key=build_round(tmp_path,staged)
+    with pytest.raises(ValueError,match='overlaps'):
+        co.run(p,SETTINGS,tmp_path/'replacement',db,key)
+    with pytest.raises(ValueError,match='overlaps'):
+        co.run(p,SETTINGS,db,db,key)
+    monkeypatch.setattr(recovery,'tool_identity',lambda execute:{'different':True})
+    with pytest.raises(ValueError,match='stale'):
+        co.sealed_parent(Ledger(db),key,p)
+    (tmp_path/'parent'/'report.json').write_text('{}')
+    with pytest.raises(ValueError,match='sealed partition'):
+        co.sealed_parent(Ledger(db),key,p)
