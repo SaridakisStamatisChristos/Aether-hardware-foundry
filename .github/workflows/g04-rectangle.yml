@@ -1,0 +1,48 @@
+name: G04 direct algebraic factorization
+on:
+  pull_request:
+    paths:
+      - 'experiments/g04_rectangle.py'
+      - 'experiments/g04_wordproof.py'
+      - 'experiments/test_g04_rectangle.py'
+      - 'experiments/g03_search.py'
+      - '.github/workflows/g04-rectangle.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest -v experiments.test_g04_rectangle
+  route:
+    needs: contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [ice-2x2, gowin-2x3]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned FPGA toolchain
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o suite.tgz https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-11-25/oss-cad-suite-linux-x64-20261125.tgz
+          echo "71c5f52ce8e5c44cbc0d5a5bb1aed654f36f3a999d4e13f4c68e076946451bbe  suite.tgz" | sha256sum --check
+          tar -xzf suite.tgz
+          rm suite.tgz
+      - name: Execute direct-factor comparison
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/oss-cad-suite/environment"
+          z3 -version
+          /usr/bin/python3 -m experiments.g04_rectangle "${{ matrix.case }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: G04-${{ matrix.case }}
+          path: build/G04/${{ matrix.case }}/
+          if-no-files-found: error
