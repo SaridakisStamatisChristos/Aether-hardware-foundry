@@ -32,6 +32,14 @@ Its defining feature is the **closed research loop**: the laboratory can select 
 
 Fixed evidence: [PR #19](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/pull/19), tested commit [5395213](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/commit/5395213d52c8fc422d329e5085504aaeb73d0ce3), [verification run](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46186254719), [research run](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46186254869). Recovery-specific coverage was also 98%. These are release measurements, not live counters.
 
+### v3.1 development (not a released milestone)
+
+[Closed-loop cone co-evolution](docs/experiment-G02.md) targets the actual
+qualified hardware subgraph with independent SAT and FPGA holdout evidence.
+The G02-A mixed-cone result and negative Gowin result are preserved.
+The full recovery replication and dedicated verification gates are required
+before promotion of this milestone. See the [usage contract](docs/coevolution.md).
+
 ## Architecture
 
 ```mermaid

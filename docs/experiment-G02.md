@@ -37,3 +37,39 @@ Add independently verified sealed replacement replay, runtime deployment
 binding, durable recovery and laboratory admission/charging, interruption
 experiment and dedicated coverage gate before release. G02-A artifacts are
 not authorized deployment packages. Physical validation remains not_run.
+
+
+## G02-A observed outcome (historical exact head)
+
+At commit a76ca274f3d04ec629c11d635d910cf150505980,
+[run 46194951152](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46194951152)
+completed with the pinned suite checksum verified. Full Gowin reported
+no_confirmed_improvement (9 route calls); mixed iCE40 reported
+confirmed_improvement (10); both negative controls were not_admitted (0).
+The evidence archive is
+[artifact 15283911787](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46194951152/artifacts/15283911787).
+These are the actual cone results, not G01 whole-expression results.
+The same head passed 918 tests, 95% overall coverage, 98% recovery and
+laboratory coverage, 8/8 RTL mutations; standalone co-evolution coverage
+was only 58%, so the milestone was deliberately not merged.
+
+## G02-B preregistered integration replication
+
+The exact G02-A workloads, candidate policy and route/vector seeds are
+reused to test deterministic integration, not to claim independent new
+research confirmation. G01's unchanged lineage policy establishes the
+initial research hypothesis. All four workloads opt in to co-evolution;
+the CPU-only and rejected partition controls may never dispatch it.
+
+The controller is terminated after the real mixed-cone worker finishes,
+before the journal records the result. Resume must preserve the first
+attempt's inventory and all prior campaign seals, charge the full additional
+10-route bound, and reconstruct the final decisions without dispatch during
+verify-only replay. Expected conservative charge is 42 (6 lineage, 6
+partition, 20 replacement, 10 interrupted replacement); cap 64.
+Nine campaign events are expected. The interrupted and repeated attempt
+must have identical binding, candidate order, selection, promotion,
+deployment and observed route count. Report raw holdout resource and Fmax
+metrics, including negative outcomes. No automatic programming is allowed.
+Positive optimization is not an integrity gate; a confirmed improvement is
+required before a replacement runtime session can be opened.

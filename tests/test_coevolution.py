@@ -110,7 +110,7 @@ def staged(monkeypatch):
                 data['utilization'][logic]['used']=3
             file.write_text(json.dumps(data))
         if (control['failure']==name and folder.name=='equivalence'
-                or control['failure']=='simulate' and folder.parent.name=='training'):
+                or control['failure']==name and name in ('compile','simulate') and folder.parent.name=='training'):
             result.update(status='fail',returncode=1)
         return result
     monkeypatch.setattr(board,'stage',stage)
@@ -161,7 +161,7 @@ def test_sealed_replacement_session(tmp_path,staged,index,monkeypatch):
 
 @pytest.mark.parametrize('fail,verdict',[ (None,'no_confirmed_improvement'),
     ('holdout-regression','no_confirmed_improvement'),('equivalence','qualification_failed'),
-    ('simulate','qualification_failed') ])
+    ('simulate','qualification_failed'),('compile','qualification_failed') ])
 def test_negative_replay(tmp_path,staged,fail,verdict):
     p,r,seal,db,key=build_round(tmp_path,staged,promote=fail is not None,fail=fail)
     assert r['verdict']==verdict and r['deployment'] is None
@@ -220,3 +220,62 @@ def test_parent_and_output_integrity(tmp_path,staged,monkeypatch):
     (tmp_path/'parent'/'report.json').write_text('{}')
     with pytest.raises(ValueError,match='sealed partition'):
         co.sealed_parent(Ledger(db),key,p)
+
+
+def test_campaign_replay(tmp_path,staged):
+    from host import laboratory
+    p=raw(1)
+    db=tmp_path/'db'
+    plan=laboratory.single_plan('partition',p)
+    parent,key=campaign.run(plan,tmp_path/'parent',db,execute=True)
+    assert parent['status']=='pass'
+    params={'partition':p,'policy':SETTINGS,'parent_campaign':key,'timeout':p['timeout']}
+    plan=laboratory.single_plan('coevolution',params)
+    assert campaign.normalize(plan)[1]==10
+    preview,_=campaign.run(plan,tmp_path/'preview',db)
+    assert preview['jobs'][0]['status']=='deferred'
+    report,seal=campaign.run(plan,tmp_path/'co',db,execute=True)
+    assert report['status']=='pass' and campaign.verify(db,seal)
+    assert replay.sealed(db,seal)[0]['verdict']=='no_confirmed_improvement'
+    with pytest.raises(ValueError,match='exact single-partition'):
+        co.sealed_parent(Ledger(db),seal,p)
+    with pytest.raises(ValueError,match='exact single-partition'):
+        co.sealed_parent(Ledger(db),key,raw(0))
+    with pytest.raises(ValueError,match='not a verified'):
+        replay.sealed(db,key)
+    with pytest.raises(ValueError,match='replay context'):
+        campaign.qualification_status('coevolution',{},tmp_path,True)
+    with pytest.raises(ValueError):
+        laboratory.single_plan('coevolution',{**params,'parent_campaign':'bad'})
+
+
+def test_empty_holdout_and_rejected_mutation(monkeypatch):
+    p=raw(0)
+    _,base,core,_,_,incumbent=co.contract(p)
+    original=evolution.mutate
+    calls=[]
+    def mutation(*args):
+        calls.append(1)
+        if len(calls)==1: raise ValueError('mutation node budget')
+        return original(*args)
+    monkeypatch.setattr(evolution,'mutate',mutation)
+    assert co.candidate_bank(core,incumbent,SETTINGS)[2]>1
+    monkeypatch.setattr(co.routed,'vectors',lambda *args,**kwargs:[])
+    with pytest.raises(ValueError,match='no independent'):
+        co.corpora(base,core,p,SETTINGS)
+
+
+def test_replay_missing_stage_and_bad_mapping_lineage(tmp_path,staged):
+    p,r,seal,db,key=build_round(tmp_path,staged)
+    folder=tmp_path/'replacement'
+    winner=r['promoted']
+    row=r['training'][winner]
+    row['stages']['compile']['returncode']=1
+    with pytest.raises(ValueError,match='tool execution'):
+        replay.verify_report(p,SETTINGS,folder,r,key)
+    row['stages']['compile']['returncode']=0
+    trial=row['trials'][1]
+    trial['stages']['map']['origin_seed']=999
+    campaign.write_json(folder/winner/'training'/str(trial['seed'])/'report.json',trial)
+    with pytest.raises(ValueError,match='mapping reuse'):
+        replay.verify_report(p,SETTINGS,folder,r,key)

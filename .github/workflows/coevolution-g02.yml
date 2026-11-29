@@ -5,6 +5,8 @@ on:
       - 'host/**'
       - 'tests/test_coevolution.py'
       - 'experiments/coevolution_g02.py'
+      - 'experiments/coevolution_g02_recovery.py'
+      - 'examples/laboratory-coevolution.json'
       - 'examples/laboratory-generalization.json'
       - '.github/workflows/coevolution-g02.yml'
   workflow_dispatch:
@@ -29,9 +31,16 @@ jobs:
         run: |
           source "$RUNNER_TEMP/oss-cad-suite/environment"
           /usr/bin/python3 -m experiments.coevolution_g02
+      - name: Execute G02-B autonomous recovery replication
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/oss-cad-suite/environment"
+          /usr/bin/python3 -m experiments.coevolution_g02_recovery
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: coevolution-G02-A
-          path: build/coevolution-G02/
+          path: |
+            build/coevolution-G02/
+            build/coevolution-G02-recovery/
           if-no-files-found: error
