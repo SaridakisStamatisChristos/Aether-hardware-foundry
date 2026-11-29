@@ -7,9 +7,9 @@ and standalone partition and routed-evolution interfaces remain supported.
 
 Run on POSIX with the pinned OSS CAD Suite:
 
-    python -m host.laboratory --config examples/laboratory-coevolution.json --out build/closed-loop --ledger build/closed-loop.db
+    python -m host.laboratory --config examples/laboratory-coevolution.json --out build/closed-loop --ledger build/closed-loop.db --execute
 
-Use the laboratory CLI's --resume and --verify-only flags to reconstruct
+Use the laboratory CLI's --resume and --verify flags to reconstruct
 completed evidence without rerouting. The co-evolution job references the
 exact sealed single-partition campaign by ledger ID. A changed policy,
 source/tool identity, artifact, cut, lane order or parent seal cannot be

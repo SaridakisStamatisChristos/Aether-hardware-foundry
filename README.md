@@ -4,7 +4,7 @@
 
 ### A self-directed laboratory for computational hardware design
 
-**v3.0 · Local-first · FPGA co-design · Evidence-driven research**
+**v3.1 · Local-first · FPGA co-design · Evidence-driven research**
 
 [![Hardware verification](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/workflows/verify.yml/badge.svg)](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/workflows/verify.yml)
 [![Research campaign](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/workflows/research-campaign.yml/badge.svg)](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/workflows/research-campaign.yml)
@@ -22,23 +22,76 @@ Aether Hardware Foundry is a local-first research and engineering platform for g
 
 Its defining feature is the **closed research loop**: the laboratory can select the next experiment, execute it, challenge the result with independent evidence, recover interrupted work and stop according to explicit research budgets. The runtime does not need an LLM, an API key or a cloud AI service.
 
-> **Release boundary:** v3.0 is a digitally qualified research platform. Actual FPGA synthesis, placement, routing and bitstream generation have run in CI. Physical board acceptance, electrical qualification, measured end-to-end speedup and manufacturing authorization remain outstanding.
+> **Release boundary:** v3.1 is a digitally qualified research platform. Actual FPGA synthesis, placement, routing and bitstream generation have run in CI. Physical board acceptance, electrical qualification, measured end-to-end speedup and manufacturing authorization remain outstanding.
 
-### v3.0 qualification snapshot
+### v3.1 qualification snapshot
 
-| **904** | **22/22** | **97%** | **98%** | **8/8** |
+| **965** | **13/13** | **97%** | **100%** | **8/8** |
 |:---:|:---:|:---:|:---:|:---:|
-| Passing tests | CI checks | Overall coverage | Laboratory coverage | RTL mutants killed |
+| Passing tests | Pre-merge workflow runs | Overall coverage | Co-evolution coverage | RTL mutants killed |
 
-Fixed evidence: [PR #19](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/pull/19), tested commit [5395213](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/commit/5395213d52c8fc422d329e5085504aaeb73d0ce3), [verification run](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46186254719), [research run](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46186254869). Recovery-specific coverage was also 98%. These are release measurements, not live counters.
+Independent replay coverage: **97%**. Recovery and laboratory coverage: **98% each**. All nine post-merge workflows passed on the v3.1 merge commit. These are fixed historical measurements, not live counters.
 
-### v3.1 development (not a released milestone)
+Evidence: [PR #21](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/pull/21) · [verified head](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/commit/1de7c665cb783da47ec1ef6786aa1a7a7e73ce3f) · [software verification](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46230628328) · [G02-A/B qualification](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46230628299) · [raw evidence](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46230628299/artifacts/15298863731).
 
-[Closed-loop cone co-evolution](docs/experiment-G02.md) targets the actual
-qualified hardware subgraph with independent SAT and FPGA holdout evidence.
-The G02-A mixed-cone result and negative Gowin result are preserved.
-The full recovery replication and dedicated verification gates are required
-before promotion of this milestone. See the [usage contract](docs/coevolution.md).
+## What the program actually does
+
+Give it a supported fixed-width mathematical expression, a typed kernel or a bounded processor research objective. It generates and compares digital hardware implementations, proves applicable arithmetic equivalence, evaluates target-specific FPGA resources and timing, and produces qualified bitstreams and reproducible evidence.
+
+```mermaid
+flowchart TD
+    A["Computational problem<br/>Expression, kernel or processor objective"] --> B["Compile to typed representation"]
+    B --> C["Generate hardware alternatives"]
+    C --> D["Prove correctness and test interfaces"]
+    D --> E["Synthesize, place and route on target FPGA"]
+    E --> F{"Independent qualification"}
+    F -->|"Confirmed improvement"| G["Retain qualified implementation"]
+    F -->|"No gain or failure"| H["Retain incumbent and negative evidence"]
+    G --> I["Reports, bitstreams and sealed evidence"]
+    H --> I
+    I --> J{"Research budget remains?"}
+    J -->|"Yes"| C
+    J -->|"No"| K["Bounded research conclusion"]
+    classDef good fill:#17483d,stroke:#56d39b,color:#fff
+    classDef no fill:#612f34,stroke:#f87171,color:#fff
+    class G,I good
+    class H no
+```
+
+The loop is bounded by the selected campaign and policy; it is not unrestricted automatic invention. A bitstream is a digital output, not proof of physical board operation.
+
+### Example: four multipliers become one
+
+The ongoing [G04 experiment (PR #22)](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/pull/22) demonstrates direct algebraic factorization for the unsigned modular expression `a*b+d*c+a*c+d*b`. Distributivity gives `(a+d)*(b+c)` with identical fixed-width results. The new direct rule is **experimental, not part of merged v3.1**.
+
+```mermaid
+flowchart LR
+    subgraph Original["Original · 4 multipliers / 3 adders"]
+        direction TB
+        M1["a × b"] --> S1["+"]
+        M2["d × c"] --> S1
+        M3["a × c"] --> S2["+"]
+        M4["d × b"] --> S2
+        S1 --> S3["+"]
+        S2 --> S3
+        S3 --> O1["Result mod 2^w"]
+    end
+    subgraph Factored["Factored · 1 multiplier / 2 adders"]
+        direction TB
+        A1["a + d"] --> M["×"]
+        A2["b + c"] --> M
+        M --> O2["Result mod 2^w"]
+    end
+    O1 -. "All-input equivalence" .- O2
+    classDef old fill:#303451,stroke:#a78bfa,color:#fff
+    classDef new fill:#17483d,stroke:#56d39b,color:#fff
+    class M1,M2,M3,M4,S1,S2,S3 old
+    class A1,A2,M new
+```
+
+Arithmetic operator counts are not physical resource counts. The six-bit iCE40 experimental implementation actually reduced the complete fixed-wrapper design from **734 to 614 logic cells** and raised minimum estimated Fmax across two independent routing seeds from **34.84 to 39.72 MHz**. Both original RTL miters passed word-level SMT equivalence. The direct method did not establish an improvement on the separate Gowin six-product case; existing evolutionary search won there.
+
+[Successful G04 CI](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46262060373) · [iCE40 evidence](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46262060373/artifacts/15310881448) · [Gowin evidence](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46262060373/artifacts/15311175162).
 
 ## Architecture
 
@@ -134,12 +187,38 @@ Both board families are digitally qualified for the supported portability worklo
 | Architecture discovery | Folded, tree, compact and optimized datapath candidates |
 | Instruction discovery | Bounded corpus mining and custom fused-instruction variants |
 | Circuit evolution | Typed mutation rules, differential checks, SAT, routed Pareto selection and frozen holdout |
+| Closed-loop cone co-evolution | Replace the exact qualified hardware cone; preserve the residual software and interface contract |
 | Partitioning | Exact bounded single-cut search with CPU-only, mixed and whole-expression placements |
 | Portability | Board-specific constraints with common computational RTL |
 | Research campaigns | Dependency-aware execution, adaptive proposals and independent seed confirmation |
 | Durability | Job-level interruption recovery, charged retry limits, sealed reports and replay |
 | Studio | Local CLI and optional Tk desktop interface for earlier compiler and exploration engines |
 | PCB handoff | Machine-readable requirements export; no automatic PCB generation or manufacturing |
+
+### Exact hardware/software co-evolution (v3.1)
+
+```mermaid
+flowchart TD
+    W["Complete expression DAG"] --> P{"Exact single-cut partition"}
+    P -->|"CPU-only"| CPU["Evaluate entirely in software"]
+    P -->|"Hardware or mixed"| H["Qualified hardware cone"]
+    P -->|"Hardware or mixed"| R["Unchanged software residual"]
+    H --> E["Typed candidate generation"]
+    E --> V["Cone and full-composition SAT"]
+    V --> T["Training FPGA routes"]
+    T --> F["Freeze selected candidate"]
+    F --> I["Independent holdout routes"]
+    I --> Q{"Strict Pareto improvement?"}
+    Q -->|"Yes"| C["Qualified replacement cone"]
+    Q -->|"No"| H
+    C --> S["Sealed replacement image and identity"]
+    S --> K["Verified client session"]
+    R --> K
+    classDef good fill:#17483d,stroke:#56d39b,color:#fff
+    class C,S good
+```
+
+The runtime checks the qualified image identity and evidence before using a promoted cone. No automatic flashing is performed. The software residual, original input lanes and arithmetic semantics remain unchanged. See [co-evolution usage](docs/coevolution.md).
 
 ## Verified results
 
@@ -206,6 +285,48 @@ flowchart TD
 In the integrated v3.0 demonstration the actual controlling process was terminated after the mixed partition worker finished. Recovery preserved the interrupted artifacts, reused all three completed campaigns, charged the additional attempt and verified the final decision history. The full-expression evolutionary search in this laboratory run did **not** establish a further improvement. Its negative outcome was retained.
 
 Source for results 2–4: [v3.0 research CI run 46186254869](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46186254869). The 17 charged units are conservative logical routing upper bounds per attempt, not a claim that exactly 17 router invocations ran.
+
+### 5. G02 — exact cone co-evolution and autonomous recovery
+
+The merged v3.1 experiment optimized the hardware cone `a*b+a*c` of `(a*b+a*c)^(d+3)` while preserving the original residual. On iCE40 holdout seed 149:
+
+| Metric | Incumbent | Qualified replacement | Change |
+|---|---:|---:|---:|
+| Native logic cells | 755 | 678 | −10.20% |
+| Estimated Fmax | 36.3941 MHz | 37.5150 MHz | +3.08% |
+
+The full Gowin workload established no further confirmed improvement; CPU-only and resource-rejected controls dispatched no replacement routes. The G02-B laboratory completed nine experiments with 42/64 conservatively charged route units, deliberately interrupted real tool work, reused completed campaigns, preserved interrupted artifacts and verified replay. The declared modeled batch time did not improve: higher estimated Fmax alone does not establish faster UART or end-to-end execution.
+
+[Experiment specification](docs/experiment-G02.md) · [actual G02-A/B run](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46230628299).
+
+### 6. G03/G04 — experimental results outside the merged release
+
+The following are recorded research results from [draft PR #22](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/pull/22), not deployed production features. G03 compared breadth-first versus best-first search on four workloads: both retained the same effective design in all four, confirming two improvements each. The simpler existing breadth-first strategy remains the production default.
+
+```mermaid
+xychart-beta
+    title "G04 iCE40 holdout logic cells (lower is better)"
+    x-axis ["Incumbent", "Direct factorization"]
+    y-axis "Logic cells" 0 --> 800
+    bar [734, 614]
+```
+
+```mermaid
+xychart-beta
+    title "G04 iCE40 holdout estimated Fmax (higher is better)"
+    x-axis ["Incumbent", "Direct factorization"]
+    y-axis "MHz" 0 --> 45
+    bar [34.8359, 39.7219]
+```
+
+| G04 case | Existing evolutionary search | Direct factorization |
+|---|---|---|
+| iCE40 four-product case | No confirmed gain | −16.35% logic, +14.03% estimated Fmax |
+| Gowin six-product case | 657 → 635 LUT4, 6 → 5 multiplier blocks, 90.79 → 92.62 MHz | No confirmed gain |
+
+Both strategies used the same route ceilings and independently frozen holdouts. Direct factorization consumed 16 logical route trials across both cases versus 24 for BFS. The workloads were deliberately structured, not representative of all circuits. No global performance or physical speedup claim.
+
+[Original G03 run](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46241631634) · [Repaired G04 run](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46262060373).
 
 ## Quick start
 
@@ -332,14 +453,14 @@ The layout is abbreviated. Preserve the complete directories and associated ledg
 
 | Gate | Policy |
 |---|---|
-| Regression and branch coverage | Minimum 95% overall; separate mandatory 95% recovery and laboratory gates |
+| Regression and branch coverage | Minimum 95% overall; separate mandatory 95% gates for recovery, laboratory, co-evolution and independent replay |
 | Arithmetic | Explicit widths, signedness, modular semantics and independent reference checks |
 | Formal equivalence | SAT for routed expression evolution and partition composition; applicable specialized checks elsewhere |
 | RTL and interface | Functional, reset, protocol, CRC, invalid argument and UART simulation tests |
 | Device qualification | Native resources within capacity, timing closure and nonempty bitstreams |
 | Research integrity | Fixed training/holdout policies, provenance checks, conservative attempt charging |
 | Fault tolerance | Preserve interrupted evidence; no blind retry of normal failures or ambiguous serial transactions |
-| Release evidence | Nine CI workflows, immutable local reports and reproducible qualification commands |
+| Release evidence | Recorded exact-head CI workflows, sealed local reports and reproducible qualification commands |
 
 [Hardware verification workflow](.github/workflows/verify.yml) · [Research qualification workflow](.github/workflows/research-campaign.yml) · [Verification guide](docs/VERIFICATION.md)
 
@@ -351,6 +472,7 @@ rtl/         SystemVerilog processor, UART and accelerator infrastructure
 pico/        MicroPython controller and shared wire protocol
 boards/      Board-specific digital constraints and wrapper profiles
 tests/       Regression, adversarial, RTL and pinned-tool research demonstrations
+experiments/ Reproducible research experiment drivers
 examples/    Reproducible workloads, policies and campaign configurations
 docs/        Architecture, contracts, operating guides and historical records
 .github/     GitHub Actions verification workflows
@@ -360,15 +482,15 @@ docs/        Architecture, contracts, operating guides and historical records
 
 | Area | Guides |
 |---|---|
-| Start here | [Laboratory v3.0](docs/laboratory.md) · [Studio](docs/FOUNDRY_STUDIO.md) · [Toolchain](docs/TOOLCHAIN.md) |
+| Start here | [Laboratory](docs/laboratory.md) · [Studio](docs/FOUNDRY_STUDIO.md) · [Toolchain](docs/TOOLCHAIN.md) |
 | Research and evidence | [Campaigns](docs/RESEARCH_CAMPAIGNS.md) · [Adaptive planning](docs/ADAPTIVE_EXPERIMENTS.md) · [Recovery](docs/campaign-recovery.md) · [Lineage](docs/hypothesis-lineage.md) |
-| Circuit generation | [Routed evolution](docs/routed-evolution.md) · [Partitioning](docs/partition.md) · [Architecture exploration](docs/ARCHITECTURE_EXPLORATION.md) · [Datapath optimization](docs/DATAPATH_OPTIMIZATION.md) |
+| Circuit generation | [Co-evolution v3.1](docs/coevolution.md) · [Routed evolution](docs/routed-evolution.md) · [Partitioning](docs/partition.md) · [Architecture exploration](docs/ARCHITECTURE_EXPLORATION.md) · [Datapath optimization](docs/DATAPATH_OPTIMIZATION.md) |
 | Accelerators and ISA | [Accelerator discovery](docs/ACCELERATOR_DISCOVERY.md) · [Multi-accelerator](docs/MULTI_ACCELERATOR.md) · [ISA discovery](docs/ISA_DISCOVERY.md) · [Co-optimization](docs/COOPTIMIZATION.md) |
 | Devices | [Board qualification](docs/BOARD_QUALIFICATION.md) · [Multi-FPGA](docs/MULTI_FPGA.md) · [Physical optimization](docs/PHYSICAL_OPTIMIZATION.md) · [Hardware acceptance](docs/HARDWARE_ACCEPTANCE.md) |
 | Interfaces and engineering | [ISA and protocol](docs/ISA_PROTOCOL.md) · [Benchmark and deployment](docs/RESOURCE_BENCHMARK_DEPLOY.md) · [PCB handoff](docs/PCB_HANDOFF.md) · [Verification](docs/VERIFICATION.md) |
 | History | [Archived pre-v3.0 README](docs/archive/README-through-v2.1.md) |
 
-Some historical guides retain the evidence boundaries of their original release. This README and the v3.0 laboratory guide describe the current integration.
+Some historical guides retain the evidence boundaries of their original release. This README describes the merged v3.1 integration and explicitly labels subsequent experimental results.
 
 ## Development status
 
@@ -381,13 +503,15 @@ Some historical guides retain the evidence boundaries of their original release.
 | v2.3 — hypothesis lineage | Integrated |
 | v2.4 — routed circuit evolution | Integrated |
 | v2.5 — hardware/software partitioning | Integrated |
-| **v3.0 — autonomous laboratory** | **Digitally qualified and merged** |
+| v3.0 — autonomous laboratory | Digitally qualified and merged |
+| **v3.1 — closed-loop cone co-evolution** | **Digitally qualified and merged** |
+| G03/G04 — search and direct factorization | Experimental results; PR #22 not merged |
 
-Potential future research includes automatic substitution of evolved cores into qualified partition plans, broader workload generation, multi-cut partitioning, measured physical board acceptance and multi-device experimentation. These are directions, not release claims.
+Current priorities are stronger core optimization algorithms, representative competitive benchmarks and physical board acceptance. Expand architecture only when an experiment exposes a concrete need.
 
 ## Current boundaries
 
-The laboratory is a bounded deterministic research system, not an unrestricted scientist or general-purpose HLS compiler. Its expression partitioner permits at most one hardware cut per evaluation, and autonomous evolution is a separate full-expression experiment, not yet automatic reintegration of a winning circuit. It does not globally cap disk use or wall-clock time. Physical board bring-up, measured throughput and power, external I/O timing, industrial EDA comparisons and manufacturing remain unverified.
+The laboratory is a bounded deterministic research system, not an unrestricted scientist or general-purpose HLS compiler. Its expression partitioner permits at most one hardware cut per evaluation, and v3.1 supports qualified single-cone replacement, not arbitrary multi-cut or multigenerational optimization. It does not globally cap disk use or wall-clock time. Physical board bring-up, measured throughput and power, external I/O timing, industrial EDA comparisons and manufacturing remain unverified.
 
 Before physical connection or programming, follow the exact board-revision, voltage, reset and UART guidance in [Hardware acceptance](docs/HARDWARE_ACCEPTANCE.md) and [board qualification](docs/BOARD_QUALIFICATION.md). No automatic flashing is performed by the research laboratory.
 
@@ -397,6 +521,6 @@ Before physical connection or programming, follow the exact board-revision, volt
 
 **Generate. Verify. Measure. Challenge. Reproduce.**
 
-Aether Hardware Foundry · v3.0
+Aether Hardware Foundry · v3.1
 
 </div>
