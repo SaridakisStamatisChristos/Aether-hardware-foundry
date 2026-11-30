@@ -60,3 +60,14 @@ retuning on holdout. Missing or incomplete cells fail the campaign.
 No physical validation or performance claim beyond the measured scope.
 Wide symbolic scalability of equality saturation, larger RTL, multi-output
 and sequential circuits remain future work.
+
+## Completed result (merged)
+
+[Run 46360937384](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46360937384):
+35/35 jobs, 32/32 cells, 12/12 repository workflows successful.
+[Scoreboard](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46360937384/artifacts/15350449391)
+SHA-256 f1096b972806570f866e96944965151e3f4d87b05e565b3d1ddd4c6637b7682f.
+Guarded e-graph vs default Yosys 4/0/28/0 (W/L/E/T); vs Yosys RTL 4/7/18/3;
+vs ABC 4/5/23/0; vs ABC resyn 4/4/24/0; vs polynomial guard 1/3/26/2.
+Generated stratum vs polynomial guard 0/2/20/2, directed 1/1/6/0.
+No promotion; all negative results retained. Merge 33db03ba2638def79cc5cae1adea09e418dc37ef.
