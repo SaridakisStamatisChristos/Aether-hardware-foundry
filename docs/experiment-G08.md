@@ -52,3 +52,20 @@ establish support for arbitrary Verilog, multi-output circuits, large
 datapaths, sequential logic, official EPFL benchmarks, other FPGA families,
 ROVER, proprietary tools or measured power/throughput. Those require
 separate interfaces and proof contracts. No SOTA claim.
+
+## Completed result (merged)
+
+[Run 46318173775](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46318173775):
+51/51 jobs, 48/48 cells complete, 12/12 PR-head workflows green.
+[Scoreboard](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46318173775/artifacts/15333757155)
+SHA-256 210785dd19dd56ba49765b88ca327521c0c5b475dc17bdcf84ced08e886f5780.
+
+| Polynomial guard versus | Wins | Losses | Equal | Tradeoffs |
+|---|---:|---:|---:|---:|
+| Yosys default | 9 | 1 | 37 | 1 |
+| ABC resynthesis | 7 | 2 | 35 | 4 |
+
+The Boolean stratum versus ABC resynthesis had 0 wins, 2 losses, 5 ties
+and 1 tradeoff. The frozen algorithms transfer to new cases but show much
+less advantage than on selected workloads. Preserve the negative evidence.
+Merged at 3a0e7726a66d5ca9e6ce4cb5d500413bd0bb881d.
