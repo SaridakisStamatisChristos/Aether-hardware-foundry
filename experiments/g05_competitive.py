@@ -73,6 +73,7 @@ class Profile:
     exhaustive_first: tuple
     bank_factory: object = None
     guarded_arms: tuple = ()
+    symbolic_fallback: object = None
 
 
 G05=Profile('G05',CASES,ARMS,EXTERNAL,TRAIN,HOLD,VECTOR_SEEDS,SEARCH_SEED,
@@ -361,16 +362,24 @@ def run(case,board_id,out,profile=G05):
             good=exhaustive.verify(checked,source,folder/'exhaustive-proof',base.width,base.inputs,compiler)
             evidence.update(exhaustive=checked,accepted=good,method='all-input-enumeration' if good else None)
             print(case,board_id,'exact enumeration',key[:12],checked['result'],checked['assignments'],flush=True)
+        # Opt-in exact proof portfolio for wide profiles only. Historical
+        # profiles retain their original solver and enumeration behavior.
+        if (not good and profile.symbolic_fallback is not None and proof is not None
+                and proof['result'] in ('timeout','unknown')):
+            fallback=profile.symbolic_fallback(source,folder/'proof',proof,solver,TIMEOUT)
+            evidence['symbolic_fallback']=fallback
+            good=fallback['result']=='unsat'
+            evidence.update(accepted=good,method=fallback['method'] if good else None)
         if evidence['word'] is None and evidence['exhaustive'] is None:
             raise ValueError('no proof evidence for candidate')
         proofs[key]=evidence
         if not good:
             training[key]={'qualified':False,'measurement':None,'trials':[],
-                           'reason':'proof_'+(evidence['exhaustive'] or proof)['result']}
+                           'reason':'proof_'+(evidence.get('symbolic_fallback') or evidence['exhaustive'] or proof)['result']}
         else:
             training[key]=measured_route(base,candidate,folder/'training',p,profile.train,train,common,identity)
         campaign.write_json(folder/'training-result.json',training[key])
-        print(case,board_id,'training',key[:12],(evidence['exhaustive'] or evidence['word'])['result'],training[key]['measurement'],flush=True)
+        print(case,board_id,'training',key[:12],(evidence.get('symbolic_fallback') or evidence['exhaustive'] or evidence['word'])['result'],training[key]['measurement'],flush=True)
     frozen={name:choose(arm,training,baseline,name in profile.guarded_arms)
             for name,arm in arms.items()}
     campaign.write_json(out/'frozen.json',frozen)
@@ -380,7 +389,7 @@ def run(case,board_id,out,profile=G05):
     for key in sorted(keys):
         if not proofs[key]['accepted']:
             holdout[key]={'qualified':False,'measurement':None,'trials':[],
-                          'reason':'proof_'+(proofs[key]['exhaustive'] or proofs[key]['word'])['result']}
+                          'reason':'proof_'+(proofs[key].get('symbolic_fallback') or proofs[key]['exhaustive'] or proofs[key]['word'])['result']}
             continue
         holdout[key]=measured_route(base,union[key],out/key/'holdout',p,profile.hold,hold,common,identity)
     results={}

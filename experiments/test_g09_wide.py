@@ -2,7 +2,8 @@ import itertools
 import unittest
 
 from experiments import g05_competitive as g, g07_competitive as p, g09_wide as h
-from experiments import g04_wordproof as word
+from experiments import g04_wordproof as word, g09_compositional as c
+from host.circuit import compile_expression
 
 
 class WideTests(unittest.TestCase):
@@ -45,6 +46,40 @@ class WideTests(unittest.TestCase):
         self.assertNotEqual(query,word.query(export))
         with self.assertRaises(ValueError):
             h.alternate_query(b'wrong')
+
+    def test_carry_congruence_nested_and_mutations(self):
+        for width in (2,8,16,32,64):
+            base=compile_expression('((a+b)*c)^(d+(a>>1))',width)
+            equivalent=compile_expression('(c*((b^a)+((b&a)<<1)))^(d+(a>>1))',width)
+            source=g.miter(base,equivalent)
+            cert=c.certificate(source)
+            self.assertIsNotNone(cert)
+            self.assertEqual(cert['width'],width)
+            self.assertEqual(len(cert['rewrites']),1)
+            for expression in (
+                    '(c*((b^a)+((b&a)<<0)))^(d+(a>>1))',
+                    '(c*((b|a)+((b&a)<<1)))^(d+(a>>1))',
+                    '(c*((b^a)+((b&c)<<1)))^(d+(a>>1))',
+                    '((c*((b^a)+((b&a)<<1)))^(d+(a>>1)))+1'):
+                with self.subTest(width=width,expression=expression):
+                    self.assertIsNone(c.certificate(g.miter(base,compile_expression(expression,width))))
+            self.assertIsNone(c.certificate(source.replace(b'assign mismatch=(x!=y);',b'assign mismatch=0;')))
+            self.assertIsNone(c.certificate(source.replace(b'wire [',b'wire signed [',1)))
+            self.assertIsNone(c.certificate(source+b'\n'))
+        self.assertIsNone(c.certificate(b'not a miter'))
+
+    def test_multiple_carry_sites(self):
+        base=compile_expression('(a+b)*(c+d)',16)
+        gate=compile_expression('((a^b)+((a&b)<<1))*((c^d)+((c&d)<<1))',16)
+        cert=c.certificate(g.miter(base,gate))
+        self.assertIsNotNone(cert)
+        self.assertEqual(len(cert['rewrites']),2)
+
+    def test_profile_opt_in(self):
+        self.assertIsNone(g.G05.symbolic_fallback)
+        self.assertIsNone(p.PROFILE.symbolic_fallback)
+        self.assertIs(h.PROFILE.symbolic_fallback,h.route_fallback)
+        self.assertIs(h.ROUTE_PROFILE.symbolic_fallback,h.route_fallback)
 
 if __name__=='__main__':
     unittest.main()

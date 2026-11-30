@@ -47,3 +47,41 @@ new production defaults, or SOTA claim.
 All 18 proof and six routing cells must be present and qualified for green.
 Proof-only and routed scoreboards are separate; no conflating proof
 success with performance. Prior G05–G08 experiments remain unchanged.
+
+## Repair 1 — exact compositional carry proof
+
+Initial [run 46355332985](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46355332985)
+proved 100/102 unique candidates in the wide track, with 16/18 cells
+complete. Four of six routing cells completed. Both mixed-16 and mixed-64
+timed out in both word and alternate SMT; route-mixed timed out in the
+original word SMT on both boards. All other repository workflows passed.
+Archived exact miters (artifacts 15347519324, 15347819123, 15348700996)
+show the same carry-split identity inside multiplication:
+a+b = (a XOR b)+2(a AND b) modulo 2^w.
+No SAT counterexample was established.
+
+The repair adds a narrow compositional proof backend. It parses ONLY
+canonical generated Circuit Verilog, reconstructs validated fixed-width
+SSA, and requires byte-identical regeneration of both modules AND the
+complete original miter. Noncanonical or unsupported RTL is not admitted
+by this backend. Normalize both DAGs in one interner, treating commutative
+operators consistently and matching exact carry-split patterns using
+canonical operand identities. Require at least one rewrite and identical
+normalized roots. The original source, normalized DAG, rewrite sites and
+full-width two-input SMT lemma (plus an incorrect shift-by-zero SAT
+control) are retained and replay-checked. The equality proof is by
+congruence of the typed pure operations, not a sampled test or a reduced
+width proof. Trust boundary: the local SMT checker, canonical Circuit RTL
+semantics and the new structural certificate checker; this is not an
+independent solver certificate. SAT or tool errors are never bypassed.
+
+The G09-only symbolic fallback is invoked only after original SMT timeout
+or unknown. Try the compositional proof first, then existing alternate
+SMT if it is inapplicable/inconclusive. Routed cells now use the same
+fallback; earlier profiles retain their original behavior. A real pinned
+tool preflight regenerates the exact three archived candidate hashes and
+proves them with the new backend before routing. Tests attack mutated
+carry terms, wrong shifts, changed outputs, signed-wire syntax and miter
+tampering. All candidate banks, search budgets, workloads, widths,
+routing seeds, proof timeout per stage and qualification rules stay fixed.
+Failure remains failure. No performance claim until CI completes.

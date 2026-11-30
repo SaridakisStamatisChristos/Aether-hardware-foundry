@@ -7,7 +7,7 @@ import sys
 import time
 
 from experiments import g05_competitive as g, g05_report, g04_wordproof as word
-from experiments import g07_competitive as prior
+from experiments import g07_competitive as prior, g09_compositional as compositional
 from host import board, campaign, coevolution_replay as replay, recovery, routed_evolution as routed
 from host.circuit import compile_expression
 from host.ir import validate
@@ -31,13 +31,18 @@ ROUTE={
 CASES={**WIDE,**ROUTE}
 ARMS=('yosys-default','yosys-rtl','aether-hybrid','aether-hybrid-guard',
       'aether-poly','aether-poly-guard')
+def route_fallback(source,folder,initial,solver,timeout):
+    return fallback(source,folder,initial,solver,timeout)
+
+
 PROFILE=replace(prior.PROFILE,name='G09',cases=CASES,arms=ARMS,
                 external={'yosys-rtl':g.EXTERNAL['yosys-rtl']},
                 external_scripts={},exhaustive_first=(),
                 train=(673,691),hold=(719,743,769),
                 vector_seeds=(22147,24317),search_seed=74119,
                 worker_module='experiments.g09_wide',
-                script_paths=(*prior.PROFILE.script_paths,'experiments/g09_wide.py'))
+                script_paths=(*prior.PROFILE.script_paths,'experiments/g09_wide.py',
+                              'experiments/g09_compositional.py'),symbolic_fallback=route_fallback)
 ROUTE_PROFILE=replace(PROFILE,cases=ROUTE)
 ALT_QUERY=word.QUERY.replace(
     b'(check-sat-using (then (using-params simplify :som true) smt))',
@@ -101,24 +106,44 @@ def verify_alternate(record,source,folder,original,solver):
     return record['result']=='unsat'
 
 
+def fallback(source,folder,initial,solver,timeout):
+    if initial['result'] not in ('timeout','unknown'):
+        raise ValueError('fallback requires inconclusive original proof')
+    word.verify(initial,source,folder,solver)
+    composed=compositional.prove(source,folder/'congruence',solver,timeout)
+    if composed is not None and compositional.verify(
+            composed,source,folder/'congruence',solver):
+        return {'result':'unsat','method':'carry-congruence','compositional':composed,
+                'alternate':None}
+    alt=alternate(source,folder,initial,solver,timeout)
+    good=verify_alternate(alt,source,folder,initial,solver)
+    return {'result':'unsat' if good else alt['result'],
+            'method':'alternate-smt' if good else None,
+            'compositional':composed,'alternate':alt}
+
+
 def proof(source,folder,solver,force_alternate=False):
     started=time.monotonic()
     initial=word.prove(source,folder,g.TIMEOUT,solver)
     good=word.verify(initial,source,folder,solver)
     alt=None
-    # A counterexample or tool error is never replaced by a proof attempt.
-    if force_alternate or initial['result'] in ('timeout','unknown'):
+    evidence=None
+    if force_alternate:
+        # Dual-backend controls must independently agree.
         alt=alternate(source,folder,initial,solver)
         second=verify_alternate(alt,source,folder,initial,solver)
-        if force_alternate and initial['result'] in ('sat','unsat'):
-            if alt['result']!=initial['result']:
-                raise ValueError('proof backend disagreement')
-        if initial['result'] in ('timeout','unknown'):
-            good=second
-    result={'word':initial,'alternate':alt,'accepted':good,
+        if initial['result'] not in ('sat','unsat') or alt['result']!=initial['result']:
+            raise ValueError('proof backend disagreement or inconclusive control')
+        if second!=good:
+            raise ValueError('proof backend verdict mismatch')
+    elif initial['result'] in ('timeout','unknown'):
+        evidence=fallback(source,folder,initial,solver,g.TIMEOUT)
+        alt=evidence['alternate']
+        good=evidence['result']=='unsat'
+    result={'word':initial,'alternate':alt,'fallback':evidence,'accepted':good,
             'elapsed_s':time.monotonic()-started,
             'method':'word-smt' if initial['result']=='unsat' else
-                     'alternate-smt' if good else None}
+                     evidence['method'] if good and evidence is not None else None}
     campaign.write_json(folder/'portfolio.json',result)
     return result
 
@@ -206,7 +231,42 @@ def aggregate(folder,out):
     return not missing and not incomplete and routed_ok
 
 
+def proof_preflight(out):
+    """Reconstruct exact archived hard-candidate RTL and prove local rewrites
+    before starting the wider campaign. Includes the 32-bit routed boundary.
+    """
+    out.mkdir(parents=True,exist_ok=False)
+    solver=word.identity()
+    records={}
+    expected={'mixed-16':'ca6015a57028de5edcbb9dcacf5158ad94d36e8ec7b1da1525cebd851b9df1d9',
+              'mixed-64':'5dfb8ae39fb0a4eeefb360bd72fb31d4d1c5ddfd6da274fb20f2ac1c321b7e06',
+              'route-mixed':'0b6119ebb2939f1df6fe458f521a8e001f72749aaddd59edd0895922fc773cf0'}
+    for case,key in expected.items():
+        base=circuit(case)
+        bank={}
+        for arm in ('aether-hybrid','aether-poly'):
+            selected,_=g.aether_bank(base,arm,PROFILE)
+            bank.update(selected)
+        assert key in bank,(case,'archived candidate identity changed')
+        candidate=bank[key]
+        source=g.miter(base,candidate)
+        # Exact candidate regenerated from unchanged bank, not a simpler
+        # substitute. The new checker must provide a real positive proof.
+        folder=out/case
+        record=compositional.prove(source,folder,solver,g.TIMEOUT)
+        assert record is not None and compositional.verify(record,source,folder,solver),case
+        # Whole-miter tampering cannot be masked by a local rewrite.
+        wrong=compile_expression('('+CASES[case][1]+')+1',base.width)
+        assert compositional.certificate(g.miter(base,wrong)) is None
+        records[case]=record
+        print('G09 CONGRUENCE PREFLIGHT',case,key,record['result'],flush=True)
+    campaign.write_json(out/'report.json',records)
+
+
 def main():
+    if sys.argv[1:]==['--proof-preflight']:
+        proof_preflight(g.ROOT/'build'/'G09-proof-preflight')
+        return 0
     if len(sys.argv)==4 and sys.argv[1]=='--aggregate':
         return 0 if aggregate(Path(sys.argv[2]),Path(sys.argv[3])) else 1
     parser=argparse.ArgumentParser()
