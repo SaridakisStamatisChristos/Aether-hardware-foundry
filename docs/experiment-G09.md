@@ -85,3 +85,16 @@ carry terms, wrong shifts, changed outputs, signed-wire syntax and miter
 tampering. All candidate banks, search budgets, workloads, widths,
 routing seeds, proof timeout per stage and qualification rules stay fixed.
 Failure remains failure. No performance claim until CI completes.
+
+## Completed result (merged)
+
+[Run 46356934341](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46356934341):
+102/102 wide candidates proved; 18/18 wide cells and 6/6 routed cells
+qualified, 27/27 G09 jobs, 15/15 repository workflows.
+[Scoreboard](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46356934341/artifacts/15349702446)
+SHA-256 9b0fcb4fc19ed5c8056c7a7dae4cc45dc1060563d69cd06151ee8c2d70eaac1d.
+[Preflight](https://github.com/SaridakisStamatisChristos/Aether-hardware-foundry/actions/runs/46356934341/artifacts/15348880525)
+proved all three exact formerly timed-out candidate hashes. The guarded
+polynomial arm tied default Yosys in all six routed cells, lost two and
+tied four versus Yosys RTL. No competitive superiority at that boundary.
+Merge 85c433add9b77b6e85c84f3f24f63eb95cf99c78.
