@@ -48,8 +48,8 @@ def composition(proof, folder, base, candidate, residual, placeholder):
     return sat(proof['stage'],folder,'composition','composition.sv')
 
 
-def evaluate(row, folder, core, candidate, p, seeds, rows, common, ident):
-    src = {**common,'kernel.sv':routed.kernel(candidate).encode()}
+def evaluate(row, folder, core, candidate, p, seeds, rows, common, ident, *, kernel_factory=routed.kernel):
+    src = {**common,'kernel.sv':kernel_factory(candidate).encode()}
     tb = routed.fixture(core,rows,ident,p['board'])
     verify = folder/'verify'
     equal(row['source_sha256'],{n:routed.sha(d) for n,d in src.items()})

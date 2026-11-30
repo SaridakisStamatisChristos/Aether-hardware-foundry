@@ -96,12 +96,12 @@ endmodule
 '''
 
 
-def common_sources(base,board_id):
+def common_sources(base,board_id,*,kernel_factory=kernel,result_width=None):
     # Constant wrapper identity is deliberately baseline/contract-specific,
     # not candidate-specific; candidate-specific constants would bias area.
     adapter=SimpleNamespace(kernel=SimpleNamespace(width=base.width*len(base.inputs),
-                            length=1,result_width=base.width,ports=('a',)),
-                            verilog=lambda:kernel(base))
+                            length=1,result_width=base.width if result_width is None else result_width,ports=('a',)),
+                            verilog=lambda:kernel_factory(base))
     top=(board.BOARD/'top.sv').read_text().replace('lab_top #','kernel_serial_top #')
     src={n:(board.ROOT/'rtl'/n).read_bytes() for n in ('uart.sv','lab_top.sv')}
     src.update({'kernel_serial_top.sv':deploy.wrapper(adapter).encode(),
@@ -161,9 +161,9 @@ def verify_core(base,circ,folder,execute,timeout):
     return {'stage':sat,'miter_sha256':sha(miter),'core_sha256':sha(circ.verilog().encode())}
 
 
-def evaluate(base,circ,folder,p,seeds,rows,common,ident,execute):
+def evaluate(base,circ,folder,p,seeds,rows,common,ident,execute,*,kernel_factory=kernel):
     folder.mkdir()
-    src={**common,'kernel.sv':kernel(circ).encode()}
+    src={**common,'kernel.sv':kernel_factory(circ).encode()}
     verification=folder/'verify'; verification.mkdir()
     tb=fixture(base,rows,ident,p['board'])
     for name,data in {**src,'tb_board_uart.sv':tb}.items():
