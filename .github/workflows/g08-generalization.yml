@@ -1,0 +1,102 @@
+name: G08 generated-corpus generalization
+on:
+  pull_request:
+    paths:
+      - 'experiments/g08_generalization.py'
+      - 'experiments/test_g08_generalization.py'
+      - '.github/workflows/g08-generalization.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest -v experiments.test_g05_competitive experiments.test_g06_competitive experiments.test_g07_polynomial experiments.test_g08_generalization
+  proof-preflight:
+    needs: contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned FPGA toolchain
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o suite.tgz https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-11-25/oss-cad-suite-linux-x64-20261125.tgz
+          echo "71c5f52ce8e5c44cbc0d5a5bb1aed654f36f3a999d4e13f4c68e076946451bbe  suite.tgz" | sha256sum --check
+          tar -xzf suite.tgz
+          rm suite.tgz
+      - name: Verify frozen corpus representatives and both ABC recipes
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/oss-cad-suite/environment"
+          /usr/bin/python3 -m experiments.g08_generalization --proof-preflight
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: G08-proof-preflight
+          path: build/G08-proof-preflight/
+          if-no-files-found: warn
+  route:
+    needs: [contracts, proof-preflight]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        case: [linear-0, linear-1, linear-2, linear-3, bilinear-0, bilinear-1, bilinear-2, bilinear-3, polynomial-0, polynomial-1, polynomial-2, polynomial-3, boolean-0, boolean-1, boolean-2, boolean-3, mixed-0, mixed-1, mixed-2, mixed-3, irregular-0, irregular-1, irregular-2, irregular-3]
+        board: [icebreaker_usb, tang_nano_9k_usb]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned FPGA toolchain
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o suite.tgz https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-11-25/oss-cad-suite-linux-x64-20261125.tgz
+          echo "71c5f52ce8e5c44cbc0d5a5bb1aed654f36f3a999d4e13f4c68e076946451bbe  suite.tgz" | sha256sum --check
+          tar -xzf suite.tgz
+          rm suite.tgz
+      - name: Execute full competitive cell
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/oss-cad-suite/environment"
+          yosys -V
+          z3 -version
+          uname -a
+          lscpu
+          /usr/bin/python3 -m experiments.g08_generalization "${{ matrix.case }}" "${{ matrix.board }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: G08-raw-${{ matrix.case }}-${{ matrix.board }}
+          path: build/G08/${{ matrix.case }}/${{ matrix.board }}/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: G08-summary-${{ matrix.case }}-${{ matrix.board }}
+          path: build/G08/${{ matrix.case }}/${{ matrix.board }}/summary-*.json
+          if-no-files-found: warn
+  aggregate:
+    needs: [contracts, proof-preflight, route]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p build/G08-summaries
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: G08-summary-*
+          path: build/G08-summaries
+          merge-multiple: true
+      - run: python3 -m experiments.g08_generalization --aggregate build/G08-summaries build/G08-scoreboard
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: G08-scoreboard
+          path: build/G08-scoreboard/
+          if-no-files-found: error
